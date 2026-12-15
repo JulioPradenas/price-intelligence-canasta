@@ -388,3 +388,21 @@ alzas reales de precio, no ruido del estimador — arvejas verdes partidas +28,9
 huevo blanco primera +27,2 % (2020-03-23), lentejas 6mm +21,7 % (2026-03-23). El residuo estacional
 descuenta el patrón de Fiestas Patrias, así que esas semanas no concentran alertas (2 contra 9,8
 esperadas si fuera uniforme), que es el comportamiento deseado de un detector.
+
+## Circuito de producción (Fase 11, días de producción)
+
+Todos los pasos de gold corren encadenados en el job `weekly_refresh` de Dagster, programado los lunes
+09:00 (America/Santiago):
+
+ingesta bronze (ODEPA, mindicador, INE) → `dbt build` → `gold.forecast` (entrena el champion y registra
+el alias `champion` en MLflow) → `gold.transmision` → `gold.alertas` → `gold.alertas_semana`.
+
+Los assets nuevos (`transmision_table`, `alertas_table`, `alertas_semana_table`) leen las tablas de dbt y
+escriben las tres tablas de gold; se agregaron checks `transmision_completa` (≥ 10 pares, todos con beta
+de largo plazo) y `alertas_coherentes` (tres tipos y ≤ 20 filas por semana). `gold.forecast` pasó de ser
+un cargador de parquet a entrenar el champion dentro del job: la lógica compartida vive en
+`pic.forecasting.publish`, `pic.transmission.production` y `pic.alerts.production`, y los scripts
+(`make forecast`, `make transmision`, `make alertas`, `make gold`) las llaman. El fit toma ~24 s, así
+que es viable semanalmente.
+
+Los pasos manuales quedan en el Makefile (`make gold` = dbt-build + forecast + transmision + alertas).

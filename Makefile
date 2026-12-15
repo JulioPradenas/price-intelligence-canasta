@@ -1,4 +1,4 @@
-.PHONY: setup bq-sandbox test lint dagster dbt-seed dbt-test dbt-build
+.PHONY: setup bq-sandbox test lint dagster dbt-seed dbt-test dbt-build forecast transmision alertas gold
 
 DBT = uv run dbt $(1) --project-dir dbt/pic_dbt --profiles-dir dbt/pic_dbt
 
@@ -10,6 +10,17 @@ dbt-test:
 
 dbt-build:
 	$(call DBT,build)
+
+forecast:
+	uv run python scripts/publish_forecast.py
+
+transmision:
+	uv run python scripts/build_transmision.py
+
+alertas:
+	uv run python scripts/build_alertas.py
+
+gold: dbt-build forecast transmision alertas
 
 setup:
 	uv sync

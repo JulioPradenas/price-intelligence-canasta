@@ -20,6 +20,24 @@ gcloud auth application-default login
 make bq-sandbox     # dataset gold con expiración de 55 días (proyecto canasta-516112, sin facturación)
 ```
 
+## Pipeline
+
+El schedule `weekly_refresh` de Dagster corre los lunes a las 09:00 (America/Santiago) y encadena todo
+el circuito: ingesta bronze (ODEPA, mindicador, INE) → `dbt build` → `gold.forecast` (entrena el champion
+y registra el alias `champion` en MLflow) → `gold.transmision` → `gold.alertas` → `gold.alertas_semana`.
+Encima corren los checks de frescura, drift (PSI + MASE rodante), transmisión completa y coherencia de
+alertas.
+
+Los pasos también se pueden correr a mano:
+
+```bash
+make dbt-build      # silver y gold con dbt
+make forecast       # entrena el champion y publica gold.forecast
+make transmision    # ECM asimétrico + NARDL por par
+make alertas        # gold.alertas y gold.alertas_semana
+make gold           # dbt-build + forecast + transmision + alertas
+```
+
 ## Estado
 
 | Fase | Semana | Estado |

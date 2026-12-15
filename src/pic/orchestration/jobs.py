@@ -28,8 +28,11 @@ MAX_LAG_DAYS = {"bronze.odepa_consumidor": 21, "bronze.odepa_mayorista": 14, "go
 
 weekly_refresh = define_asset_job(
     "weekly_refresh",
-    selection=AssetSelection.all() - AssetSelection.assets(AssetKey("ckan_ping"), AssetKey(["gold", "forecast"])),
-    description="Recarga bronze (ODEPA, mindicador, INE) y reconstruye silver y gold con dbt build. gold.forecast se publica aparte.",
+    selection=AssetSelection.all() - AssetSelection.assets(AssetKey("ckan_ping")),
+    description=(
+        "Recarga bronze (ODEPA, mindicador, INE), reconstruye silver/gold con dbt build, entrena el champion "
+        "(gold.forecast), y recalcula transmisión y alertas."
+    ),
 )
 
 

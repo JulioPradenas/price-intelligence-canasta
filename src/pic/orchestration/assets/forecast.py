@@ -1,9 +1,4 @@
-"""Publicación de gold.forecast y chequeo de drift.
-
-El fit del champion y el alias de MLflow los hace `scripts/publish_forecast.py`. Este asset solo
-carga el parquet al warehouse. Queda fuera de `weekly_refresh`: entrenar 1.614 series no va en el
-job de ingesta (la Fase 11 lo engancha al schedule).
-"""
+"""Publicación de gold.forecast (entrenando el champion) y chequeo de drift."""
 
 from pathlib import Path
 
@@ -11,7 +6,7 @@ import pandas as pd
 from dagster import AssetCheckResult, AssetCheckSeverity, AssetExecutionContext, AssetKey, asset, asset_check
 
 from pic.forecasting.drift import report_from_frames
-from pic.forecasting.production import write_forecast
+from pic.forecasting.publish import publish_champion
 from pic.orchestration.resources import WarehouseResource
 
 ROOT = Path(__file__).resolve().parents[4]
@@ -22,19 +17,27 @@ REFERENCE_FILES = ("model_frame.parquet", "global_tuned_cv.parquet", "panel_nixt
 @asset(
     key=AssetKey(["gold", "forecast"]),
     group_name="gold",
-    description="Pronóstico del champion (p10, p50, p90) a 8 semanas, cargado desde data/interim/forecast.parquet.",
+    deps=[
+        AssetKey(["gold", "fct_precio_semanal"]),
+        AssetKey(["silver", "dim_calendario"]),
+        AssetKey(["silver", "int_mayorista_semanal"]),
+        AssetKey(["bronze", "indicadores"]),
+    ],
+    description="Entrena el champion (LightGBM global) y publica p10/p50/p90 a 8 semanas en gold.forecast.",
 )
 def forecast_table(context: AssetExecutionContext, warehouse: WarehouseResource) -> None:
-    path = INTERIM / "forecast.parquet"
-    if not path.exists():
-        raise FileNotFoundError("Falta data/interim/forecast.parquet. Correr scripts/publish_forecast.py")
-    frame = pd.read_parquet(path)
     connection = warehouse.connect()
     try:
-        write_forecast(connection, frame)
+        forecast = publish_champion(connection, INTERIM)
     finally:
         connection.close()
-    context.add_output_metadata({"filas": len(frame), "series": int(frame["unique_id"].nunique()), "corte": str(frame["cutoff"].iloc[0])})
+    context.add_output_metadata(
+        {
+            "filas": len(forecast),
+            "series": int(forecast["unique_id"].nunique()),
+            "corte": str(forecast["cutoff"].iloc[0].date()),
+        }
+    )
 
 
 def drift_check(interim: Path) -> AssetCheckResult:
