@@ -164,7 +164,8 @@ def test_call_gemini_sends_the_key_and_parses_the_text(monkeypatch):
 
     assert call_gemini("prompt", api_key="secreta", model="modelo", timeout=12) == "hola"
     assert captured["url"].endswith("/models/modelo:generateContent")
-    assert captured["params"] == {"key": "secreta"}
+    assert captured["headers"] == {"x-goog-api-key": "secreta"}
+    assert "params" not in captured
     assert captured["timeout"] == 12
 
 

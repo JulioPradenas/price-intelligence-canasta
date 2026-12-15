@@ -526,13 +526,16 @@ está en el input, se usa una plantilla determinista que también pasa la valida
 El asset `api/resumen` depende de `api/snapshot`, está incluido en `weekly_refresh` y escribe el JSON;
 también se puede correr a mano con `make summary` (`scripts/weekly_summary.py`). `GET /resumen` lo sirve.
 La key se crea en Google AI Studio (<https://aistudio.google.com/app/apikey>) y se pega en `.env` como
-`GEMINI_API_KEY`. El modelo se puede cambiar con `GEMINI_MODEL` (por defecto `gemini-2.5-flash`). En este entorno
-`GEMINI_API_KEY` está vacía, así que el resumen vigente usa la plantilla y el camino Gemini se verificó
-con un cliente falso; con la key configurada, la próxima corrida (o `make summary`) lo usa automáticamente.
-`GET /resumen` se verificó en producción (200, `fuente=plantilla`, `validado=true`).
+`GEMINI_API_KEY`. El modelo se puede cambiar con `GEMINI_MODEL` (por defecto `gemini-3.5-flash-lite`).
+El 15-dic-2026 se generó con Gemini real (`fuente=gemini`, `validado=true`); `GET /resumen` sirve ese texto.
+Sin key, el asset cae a la plantilla y el pipeline sigue.
 
-Ejemplo de resumen generado el 15-dic-2026 con la plantilla:
+Ejemplo generado con Gemini el 15-dic-2026:
 
-> En la semana del 2026-12-07, el índice de canasta nacional se ubicó en 114,16 y el de la Región
-> Metropolitana en 112,45. La cobertura alcanzó 56,72 % del peso de alimentos, con 31 productos. La
-> alerta de mayor severidad fue Malaya (anomalia_precio), con severidad 65,24.
+> Para la semana que inicia el 2026-12-07, el índice nacional de precios de alimentos registró un valor de
+> 114.16 con 31 productos y una cobertura del 56.72 por ciento, mientras que el índice de la Región
+> Metropolitana se situó en 112.45 con la misma cantidad de productos y cobertura. Entre las principales
+> alertas del top-20 se destaca una anomalía de precio en la Malaya ubicada en la Región de Los Lagos, con
+> un desvío de 3.39 y una severidad de 65.24. Asimismo, se detectaron brechas de canal con supermercados
+> más caros para el Huevo color grande (primera) en la Región Metropolitana de Santiago con un desvío de
+> 1.08 y para la Palta en la Región de Los Lagos con un desvío de 1.09.

@@ -1,11 +1,11 @@
 {
   "semana_inicio": "2026-12-07",
-  "texto": "En la semana del 2026-12-07, el índice de canasta nacional se ubicó en 114,16 y el de la Región Metropolitana en 112,45. La cobertura alcanzó 56,72 % del peso de alimentos, con 31 productos. La alerta de mayor severidad fue Malaya (anomalia_precio), con severidad 65,24.",
-  "fuente": "plantilla",
+  "texto": "Para la semana que inicia el 2026-12-07, el índice nacional de precios de alimentos registró un valor de 114.16 con 31 productos y una cobertura del 56.72 por ciento, mientras que el índice de la Región Metropolitana se situó en 112.45 con la misma cantidad de productos y cobertura. Entre las principales alertas del top-20 se destaca una anomalía de precio en la Malaya ubicada en la Región de Los Lagos, con un desvío de 3.39 y una severidad de 65.24. Asimismo, se detectaron brechas de canal con supermercados más caros para el Huevo color grande (primera) en la Región Metropolitana de Santiago con un desvío de 1.08 y para la Palta en la Región de Los Lagos con un desvío de 1.09.",
+  "fuente": "gemini",
   "validado": true,
   "numeros_invalidos": [],
-  "motivo": "GEMINI_API_KEY no configurada",
-  "generado_en": "2026-12-15T21:25:14+00:00",
+  "motivo": null,
+  "generado_en": "2026-12-15T21:51:13+00:00",
   "input": {
     "semana_inicio": "2026-12-07",
     "indice": {

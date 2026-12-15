@@ -21,7 +21,7 @@ import requests
 from pic.publish.snapshot import DEFAULT_SNAPSHOT_DIR
 from pic.summary.input import build_weekly_input
 
-DEFAULT_MODEL = "gemini-2.5-flash"
+DEFAULT_MODEL = "gemini-3.5-flash-lite"
 GEMINI_API_URL = "https://generativelanguage.googleapis.com/v1beta"
 NUMBER_RE = re.compile(r"\d+(?:[.,]\d+)*")
 
@@ -137,7 +137,7 @@ def call_gemini(
     http = session or requests
     response = http.post(
         f"{GEMINI_API_URL}/models/{model}:generateContent",
-        params={"key": api_key},
+        headers={"x-goog-api-key": api_key},
         json={
             "contents": [{"parts": [{"text": prompt}]}],
             "generationConfig": {"temperature": 0.2, "maxOutputTokens": 512},
