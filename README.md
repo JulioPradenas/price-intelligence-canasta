@@ -44,7 +44,8 @@ El asset `publish/bq_sandbox` publica seis tablas chicas de gold en el dataset `
 BigQuery: `forecast`, `alertas`, `alertas_semana`, `fct_indice_canasta`, `fct_brecha_canal` y
 `transmision`. Cada tabla se exporta a parquet y se sube con un load job `WRITE_TRUNCATE`; después se le
 fija una expiración de 55 días (el sandbox corta a los 60). La carga total ronda 7,4 MB; se excluye
-`gold.fct_precio_semanal` (28,7 MB) para cuidar la cuota gratuita de 10 GiB.
+`gold.fct_precio_semanal` (28,7 MB) para cuidar la cuota gratuita de 10 GiB. La primera carga real se hizo
+el 15-dic-2026 contra `canasta-516112.gold`: 6 tablas, 318.400 filas y expiración al 8-feb-2027.
 
 Sin `GCP_PROJECT` el asset se omite y el job local sigue en verde. Para publicar:
 
@@ -56,8 +57,9 @@ make dagster        # y correr weekly_refresh, o materializar publish/bq_sandbox
 
 ## API
 
-La API sirve el snapshot `api_snapshot/*.parquet` (lo escribe el asset `api/snapshot`). No consulta el
-warehouse ni carga modelos:
+API pública: <https://price-intelligence-canasta-api.onrender.com> (plan free; el primer request tras
+inactividad puede tardar ~1 min). Sirve el snapshot `api_snapshot/*.parquet` (lo escribe el asset
+`api/snapshot`); no consulta el warehouse ni carga modelos:
 
 ```bash
 make api            # uvicorn pic.api.main:app --reload
@@ -75,7 +77,7 @@ Endpoints: `/health`, `/forecast`, `/alertas` (última semana por defecto), `/ca
 El deploy usa `render.yaml` (runtime Python nativo, plan free) con un `requirements-api.txt` que instala
 solo FastAPI, uvicorn, pandas y pyarrow. El servicio arranca con
 `uvicorn pic.api.main:app --app-dir src --host 0.0.0.0 --port $PORT` y expone `/health` como health
-check. Para activarlo hay que conectar el repositorio en Render; el snapshot versionado en `api_snapshot/`
+check. Está desplegado y conectado a `main`; cada push redeploya. El snapshot versionado en `api_snapshot/`
 viaja con el repo.
 
 ## Estado
@@ -92,4 +94,4 @@ viaja con el repo.
 | 8. Reconciliación, TimesFM, registro y drift | S8 | completa (índice estable reconciliado con MinT-shrink; TimesFM 2.5 descartado en 200 KVI, MASE 1,450 vs 1,418 del champion; `gold.forecast` con p10/p50/p90 y alias MLflow `champion`; check de drift PSI(dy) + MASE rodante) |
 | 9. Transmisión mayorista → retail | S9 | completa (25 pares RM × 645 semanas; ADF/KPSS, Engle-Granger rechaza 16/25; ECM asimétrico con HAC: 22/25 corrigen ambos tramos, 2 cohetes y plumas, vida media mediana 8,0 semanas; NARDL con multiplicadores dinámicos; `gold.transmision`, `notebooks/03_transmision.ipynb`) |
 | 10. Alertas con control de falsas alarmas | S10 | completa (p-values conformales con calibración pooled y BH q=0,10 por semana: 44.346 → 170 alertas de anomalía; tres tipos en `gold.alertas` y top-20 en `gold.alertas_semana`; `notebooks/04_alertas_retro.ipynb`) |
-| 11. API, publicación y producción | S11 | días 1-2 y 4-5 completos: snapshot de 1,76 MB, API con 14 tests, asset `publish/bq_sandbox` con load jobs `WRITE_TRUNCATE` y expiración de 55 días, CI con `dbt parse`; día 3: `render.yaml` y `requirements-api.txt` listos, falta conectar Render para tener URL pública |
+| 11. API, publicación y producción | S11 | días 1-3 y 5 completos: snapshot de 1,76 MB, API pública en Render verificada, asset `publish/bq_sandbox` con load jobs `WRITE_TRUNCATE` y expiración de 55 días, CI con `dbt parse`; día 4: publicación real de 6 tablas verificada en BigQuery, falta la primera corrida completa del schedule (lunes 09:00 o manual) |

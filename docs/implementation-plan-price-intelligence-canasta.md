@@ -78,10 +78,10 @@ Fuera de alcance explícito: elasticidad (ODEPA no trae unidades vendidas) y com
 ## Checklist de entorno (antes de la semana 1)
 
 - [x] Repo local con `uv`, Python 3.12 y estructura del proyecto (hecho el 27-nov, commit `43547e9`)
-- [ ] Repo `price-intelligence-canasta` en GitHub (lo necesita Render para desplegar)
+- [x] Repo `price-intelligence-canasta` en GitHub (lo necesita Render para desplegar)
 - [x] Proyecto GCP **`canasta-516112`**, sin facturación, API de BigQuery habilitada (sandbox). Dataset `gold` creado el 28-nov (US, expiración 55 días)
 - [x] Login de gcloud (sin service account; el sandbox usa tu login)
-- [ ] Cuenta de Render con login de GitHub, **sin método de pago**
+- [x] Cuenta de Render con login de GitHub, **sin método de pago** (servicio desplegado el 15-dic-2026)
 - [ ] API key de Google AI Studio
 - [ ] `.env` (gitignored) con `WAREHOUSE_PATH`, `GCP_PROJECT`, `GEMINI_API_KEY`
 

@@ -444,11 +444,17 @@ El asset `publish/bq_sandbox` depende de las tablas de gold que publica y de `ap
 al final del `weekly_refresh`. Si `GCP_PROJECT` no está definido el asset se omite (metadata
 `status=omitido`) para que el pipeline local siga funcionando; con proyecto configurado usa las
 credenciales por defecto de Google (`gcloud auth application-default login`). La lógica se probó con un
-cliente falso de BigQuery (load jobs, `WRITE_TRUNCATE`, expiración y límite de tamaño), sin hacer una
-carga real por no tener credenciales de GCP en este entorno.
+cliente falso de BigQuery (load jobs, `WRITE_TRUNCATE`, expiración y límite de tamaño) y además se
+materializó el asset contra el sandbox real el 15-dic-2026: **6 tablas, 318.400 filas y 7.424.697 bytes
+de parquet** (7,42 MB). Los conteos en BigQuery coinciden con DuckDB y las seis tablas quedaron con
+expiración al **8-feb-2027** (55 días). No se ejecutó todavía el `weekly_refresh` completo; la publicación
+se materializó sola, así que falta ver la primera corrida programada o manual del circuito entero.
 
 Render: `render.yaml` usa el runtime Python nativo, plan free, build
 `pip install -r requirements-api.txt` (solo FastAPI, uvicorn, pandas y pyarrow) y start
 `uvicorn pic.api.main:app --app-dir src --host 0.0.0.0 --port $PORT`, con `/health` como health check.
-Queda pendiente conectar el repositorio en Render para obtener la URL pública. El CI suma
+El servicio quedó desplegado en <https://price-intelligence-canasta-api.onrender.com> y verificado el
+15-dic-2026 con el servicio despierto: `/health` 200 (12.912 pronósticos, 12.111 alertas semanales,
+37.182 filas de canasta), `/forecast?producto=tomate&region=RM&canal=supermercado` 200 con 2 series,
+producto inexistente 404, `/alertas` top-20 y `/canasta?ambito=rm` con 31 productos. El CI suma
 `dbt parse --project-dir dbt/pic_dbt --profiles-dir dbt/pic_dbt` después de ruff y pytest.
