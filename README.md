@@ -1,14 +1,19 @@
 # Price Intelligence de la canasta
 
 [![CI](https://github.com/JulioPradenas/price-intelligence-canasta/actions/workflows/ci.yml/badge.svg)](https://github.com/JulioPradenas/price-intelligence-canasta/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Tests](https://img.shields.io/badge/Tests-322%20passing-brightgreen)](tests)
+![Status](https://img.shields.io/badge/status-complete-brightgreen)
 
 Forecasting probabilístico de precios semanales (ODEPA) por producto × región × tipo de punto, transmisión mayorista → retail y alertas con control de falsas alarmas.
 
+**Estado: completo (fase 12).** 1.614 series · MASE 1,647 vs 1,690 de AutoARIMA · 322 tests · CI verde · API y dashboard en vivo.
+
+**Demo en vivo:** [Dashboard](https://price-intelligence-canasta-api.onrender.com/dashboard) · [API / documentación](https://price-intelligence-canasta-api.onrender.com/docs) · [Guía de demo](docs/guia-demo.md)
+
 Costo: USD 0 y sin tarjeta de crédito. El warehouse es DuckDB local; solo las tablas chicas de gold se publican en el sandbox de BigQuery, y la API corre en Render free.
 
-Plan: [docs/implementation-plan-price-intelligence-canasta.md](docs/implementation-plan-price-intelligence-canasta.md)
-
-Guía de demo: [docs/guia-demo.md](docs/guia-demo.md)
+Plan original: [docs/implementation-plan-price-intelligence-canasta.md](docs/implementation-plan-price-intelligence-canasta.md)
 
 ## Setup
 
@@ -254,7 +259,7 @@ Render → `/dashboard` → `/dashboard/kvi` → `/dashboard/brecha` → `/dashb
 | 8. Reconciliación, TimesFM, registro y drift | S8 | completa (índice estable reconciliado con MinT-shrink; TimesFM 2.5 descartado en 200 KVI, MASE 1,450 vs 1,418 del champion; `gold.forecast` con p10/p50/p90 y alias MLflow `champion`; check de drift PSI(dy) + MASE rodante) |
 | 9. Transmisión mayorista → retail | S9 | completa (25 pares RM × 645 semanas; ADF/KPSS, Engle-Granger rechaza 16/25; ECM asimétrico con HAC: 22/25 corrigen ambos tramos, 2 cohetes y plumas, vida media mediana 8,0 semanas; NARDL con multiplicadores dinámicos; `gold.transmision`, `notebooks/03_transmision.ipynb`) |
 | 10. Alertas con control de falsas alarmas | S10 | completa (p-values conformales con calibración pooled y BH q=0,10 por semana: 44.346 → 170 alertas de anomalía; tres tipos en `gold.alertas` y top-20 en `gold.alertas_semana`; `notebooks/04_alertas_retro.ipynb`) |
-| 11. API, publicación y producción | S11 | días 1-5 implementados y verificados: snapshot de 1,93 MB, API pública en Render, asset `publish/bq_sandbox` con load jobs `WRITE_TRUNCATE`, CI con `dbt parse`, y corrida completa del job `weekly_refresh` (partición 2026) exitosa el 15-dic-2026 con panel al 2026-12-07; automatización semanal con LaunchAgent de macOS instalada, probada con kickstart y con auto-push real verificado |
-| 12. Capa final y preparación de entrevista | S12 | completo en el repo: resumen semanal con Gemini verificado, `/resumen` en producción, dashboard local de 4 páginas, README final y guía de demo; Notion, CV y ensayo quedan fuera del repo |
+| 11. API, publicación y producción | S11 | completa: snapshot de 1,93 MB, API pública en Render, asset `publish/bq_sandbox` con load jobs `WRITE_TRUNCATE`, CI con `dbt parse`, y corrida completa del job `weekly_refresh` (partición 2026) exitosa el 15-dic-2026 con panel al 2026-12-07; automatización semanal con LaunchAgent de macOS instalada, probada con kickstart y con auto-push real verificado |
+| 12. Capa final y preparación de entrevista | S12 | completa en el repo: resumen semanal con Gemini verificado, `/resumen` en producción, dashboard local de 4 páginas, README final y guía de demo; Notion, CV y ensayo son tareas externas al repo |
 
 Los recuentos de las fases 9 y 10 en la tabla corresponden a la evaluación inicial (corte 2026-11-23); con el refresco del 15-dic-2026 la tabla viva de transmisión tiene 26 pares (23 corrigen ambos tramos, 2 asimétricos) y `gold.alertas` tiene 168 anomalías de precio. La corrida completa se detalla en `docs/resultados.md`.
