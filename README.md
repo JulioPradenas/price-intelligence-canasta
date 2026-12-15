@@ -146,6 +146,12 @@ El dashboard lee el snapshot (`api_snapshot/`), así que se actualiza con el mis
 la API. En Render queda en <https://price-intelligence-canasta-api.onrender.com/dashboard>; localmente se
 abre en `http://127.0.0.1:8000/dashboard` después de `make api`.
 
+Capturas full-page del corte 2026-12-07: [índice](docs/screenshots/dashboard-indice.png),
+[KVIs](docs/screenshots/dashboard-kvi.png), [brecha](docs/screenshots/dashboard-brecha.png) y
+[top-20](docs/screenshots/dashboard-alertas.png).
+
+![Dashboard — índice](docs/screenshots/dashboard-indice.png)
+
 El deploy usa `render.yaml` (runtime Python nativo, plan free) con un `requirements-api.txt` que instala
 solo FastAPI, uvicorn, pandas y pyarrow. El servicio arranca con
 `uvicorn pic.api.main:app --app-dir src --host 0.0.0.0 --port $PORT` y expone `/health` como health

@@ -562,4 +562,5 @@ dashboard no usa CDN ni un frontend separado: el servidor arma el HTML y los SVG
 La banda del índice es descriptiva (rango móvil de 52 semanas), no un intervalo de confianza. El
 dashboard lee seis parquet del snapshot más `resumen_semanal.json`; no consulta DuckDB. La API más el
 dashboard midieron **164 MB** de pico de memoria. `/` redirige a `/dashboard`. En Render las rutas quedan
-bajo <https://price-intelligence-canasta-api.onrender.com/dashboard>.
+bajo <https://price-intelligence-canasta-api.onrender.com/dashboard>. Capturas full-page del corte
+2026-12-07 en `docs/screenshots/`.
