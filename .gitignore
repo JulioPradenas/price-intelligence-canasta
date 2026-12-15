@@ -18,3 +18,4 @@ dbt/pic_dbt/logs/
 .DS_Store
 data/warehouse/
 dbt/pic_dbt/.user.yml
+.claude/settings.json
