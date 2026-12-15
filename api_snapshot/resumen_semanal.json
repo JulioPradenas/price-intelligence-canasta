@@ -5,7 +5,7 @@
   "validado": true,
   "numeros_invalidos": [],
   "motivo": "GEMINI_API_KEY no configurada",
-  "generado_en": "2026-12-15T21:22:17+00:00",
+  "generado_en": "2026-12-15T21:25:14+00:00",
   "input": {
     "semana_inicio": "2026-12-07",
     "indice": {
