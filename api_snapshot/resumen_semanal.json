@@ -1,0 +1,268 @@
+{
+  "semana_inicio": "2026-12-07",
+  "texto": "En la semana del 2026-12-07, el índice de canasta nacional se ubicó en 114,16 y el de la Región Metropolitana en 112,45. La cobertura alcanzó 56,72 % del peso de alimentos, con 31 productos. La alerta de mayor severidad fue Malaya (anomalia_precio), con severidad 65,24.",
+  "fuente": "plantilla",
+  "validado": true,
+  "numeros_invalidos": [],
+  "motivo": "GEMINI_API_KEY no configurada",
+  "generado_en": "2026-12-15T21:18:12+00:00",
+  "input": {
+    "semana_inicio": "2026-12-07",
+    "indice": {
+      "nacional": {
+        "indice": 114.16,
+        "n_productos": 31,
+        "cobertura_peso_alimentos": 0.5672,
+        "cobertura_pct": 56.72
+      },
+      "rm": {
+        "indice": 112.45,
+        "n_productos": 31,
+        "cobertura_peso_alimentos": 0.5672,
+        "cobertura_pct": 56.72
+      }
+    },
+    "alertas_top20": [
+      {
+        "ranking": 1,
+        "tipo_alerta": "anomalia_precio",
+        "producto": "Malaya",
+        "region": "Región de Los Lagos",
+        "unidad": "$/kilo",
+        "desvio": 3.39,
+        "direccion": "sube",
+        "peso_ipc": 9.64,
+        "es_kvi": true,
+        "severidad": 65.24
+      },
+      {
+        "ranking": 2,
+        "tipo_alerta": "brecha_canal",
+        "producto": "Huevo color grande (primera)",
+        "region": "Región Metropolitana de Santiago",
+        "unidad": "$/bandeja 12 unidades",
+        "desvio": 1.08,
+        "direccion": "supermercado_caro",
+        "peso_ipc": 2.13,
+        "es_kvi": true,
+        "severidad": 4.58
+      },
+      {
+        "ranking": 3,
+        "tipo_alerta": "brecha_canal",
+        "producto": "Huevo color grande (primera)",
+        "region": "Región de Coquimbo",
+        "unidad": "$/bandeja 12 unidades",
+        "desvio": 1.05,
+        "direccion": "supermercado_caro",
+        "peso_ipc": 2.13,
+        "es_kvi": true,
+        "severidad": 4.46
+      },
+      {
+        "ranking": 4,
+        "tipo_alerta": "brecha_canal",
+        "producto": "Huevo blanco grande (primera)",
+        "region": "Región Metropolitana de Santiago",
+        "unidad": "$/bandeja 12 unidades",
+        "desvio": 1.04,
+        "direccion": "supermercado_caro",
+        "peso_ipc": 2.13,
+        "es_kvi": true,
+        "severidad": 4.41
+      },
+      {
+        "ranking": 5,
+        "tipo_alerta": "brecha_canal",
+        "producto": "Palta",
+        "region": "Región de Los Lagos",
+        "unidad": "$/kilo",
+        "desvio": 1.09,
+        "direccion": "supermercado_caro",
+        "peso_ipc": 2.0,
+        "es_kvi": true,
+        "severidad": 4.33
+      },
+      {
+        "ranking": 6,
+        "tipo_alerta": "brecha_canal",
+        "producto": "Palta",
+        "region": "Región de La Araucanía",
+        "unidad": "$/kilo",
+        "desvio": 1.06,
+        "direccion": "supermercado_caro",
+        "peso_ipc": 2.0,
+        "es_kvi": true,
+        "severidad": 4.23
+      },
+      {
+        "ranking": 7,
+        "tipo_alerta": "brecha_canal",
+        "producto": "Palta",
+        "region": "Región de Coquimbo",
+        "unidad": "$/kilo",
+        "desvio": 1.02,
+        "direccion": "supermercado_caro",
+        "peso_ipc": 2.0,
+        "es_kvi": true,
+        "severidad": 4.08
+      },
+      {
+        "ranking": 8,
+        "tipo_alerta": "brecha_canal",
+        "producto": "Poroto verde",
+        "region": "Región Metropolitana de Santiago",
+        "unidad": "$/kilo",
+        "desvio": 1.25,
+        "direccion": "supermercado_caro",
+        "peso_ipc": 1.86,
+        "es_kvi": false,
+        "severidad": 2.31
+      },
+      {
+        "ranking": 9,
+        "tipo_alerta": "desvio_ecm",
+        "producto": "Pepino ensalada",
+        "region": "Región Metropolitana de Santiago",
+        "unidad": "unidad",
+        "desvio": 1.24,
+        "direccion": "retail_caro",
+        "peso_ipc": 1.86,
+        "es_kvi": false,
+        "severidad": 2.31
+      },
+      {
+        "ranking": 10,
+        "tipo_alerta": "brecha_canal",
+        "producto": "Brócoli",
+        "region": "Región de Ñuble",
+        "unidad": "$/unidad",
+        "desvio": 1.07,
+        "direccion": "supermercado_caro",
+        "peso_ipc": 1.86,
+        "es_kvi": false,
+        "severidad": 1.98
+      },
+      {
+        "ranking": 11,
+        "tipo_alerta": "brecha_canal",
+        "producto": "Apio",
+        "region": "Región de Ñuble",
+        "unidad": "$/unidad",
+        "desvio": 1.06,
+        "direccion": "supermercado_caro",
+        "peso_ipc": 1.86,
+        "es_kvi": false,
+        "severidad": 1.97
+      },
+      {
+        "ranking": 12,
+        "tipo_alerta": "brecha_canal",
+        "producto": "Repollo",
+        "region": "Región de Los Lagos",
+        "unidad": "$/unidad",
+        "desvio": 1.05,
+        "direccion": "supermercado_caro",
+        "peso_ipc": 1.86,
+        "es_kvi": false,
+        "severidad": 1.95
+      },
+      {
+        "ranking": 13,
+        "tipo_alerta": "brecha_canal",
+        "producto": "Poroto verde",
+        "region": "Región Metropolitana de Santiago",
+        "unidad": "$/kilo",
+        "desvio": 1.04,
+        "direccion": "supermercado_caro",
+        "peso_ipc": 1.86,
+        "es_kvi": false,
+        "severidad": 1.92
+      },
+      {
+        "ranking": 14,
+        "tipo_alerta": "brecha_canal",
+        "producto": "Coliflor",
+        "region": "Región de La Araucanía",
+        "unidad": "$/unidad",
+        "desvio": 1.03,
+        "direccion": "supermercado_caro",
+        "peso_ipc": 1.86,
+        "es_kvi": false,
+        "severidad": 1.92
+      },
+      {
+        "ranking": 15,
+        "tipo_alerta": "brecha_canal",
+        "producto": "Coliflor",
+        "region": "Región del Biobío",
+        "unidad": "$/unidad",
+        "desvio": 1.03,
+        "direccion": "supermercado_caro",
+        "peso_ipc": 1.86,
+        "es_kvi": false,
+        "severidad": 1.91
+      },
+      {
+        "ranking": 16,
+        "tipo_alerta": "brecha_canal",
+        "producto": "Arándano (blue)",
+        "region": "Región de La Araucanía",
+        "unidad": "$/kilo",
+        "desvio": 1.07,
+        "direccion": "supermercado_caro",
+        "peso_ipc": 1.76,
+        "es_kvi": false,
+        "severidad": 1.89
+      },
+      {
+        "ranking": 17,
+        "tipo_alerta": "brecha_canal",
+        "producto": "Coliflor",
+        "region": "Región de Ñuble",
+        "unidad": "$/unidad",
+        "desvio": 1.01,
+        "direccion": "supermercado_caro",
+        "peso_ipc": 1.86,
+        "es_kvi": false,
+        "severidad": 1.87
+      },
+      {
+        "ranking": 18,
+        "tipo_alerta": "brecha_canal",
+        "producto": "Frutilla",
+        "region": "Región Metropolitana de Santiago",
+        "unidad": "$/kilo",
+        "desvio": 1.06,
+        "direccion": "supermercado_caro",
+        "peso_ipc": 1.76,
+        "es_kvi": false,
+        "severidad": 1.86
+      },
+      {
+        "ranking": 19,
+        "tipo_alerta": "brecha_canal",
+        "producto": "Plátano",
+        "region": "Región de Coquimbo",
+        "unidad": "$/kilo",
+        "desvio": 1.0,
+        "direccion": "supermercado_caro",
+        "peso_ipc": 0.93,
+        "es_kvi": true,
+        "severidad": 1.86
+      },
+      {
+        "ranking": 20,
+        "tipo_alerta": "brecha_canal",
+        "producto": "Mango",
+        "region": "Región de Arica y Parinacota",
+        "unidad": "$/kilo",
+        "desvio": 1.01,
+        "direccion": "supermercado_caro",
+        "peso_ipc": 1.76,
+        "es_kvi": false,
+        "severidad": 1.78
+      }
+    ]
+  }
+}

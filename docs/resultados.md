@@ -400,7 +400,7 @@ Todos los pasos de gold corren encadenados en el job `weekly_refresh` de Dagster
 
 ingesta bronze (ODEPA, mindicador, INE) → `dbt build` → `gold.forecast` (entrena el champion y registra
 el alias `champion` en MLflow) → `gold.transmision` → `gold.alertas` → `gold.alertas_semana` →
-`api.snapshot` → `publish.bq_sandbox`.
+`api.snapshot` → (`api.resumen` y `publish.bq_sandbox`).
 
 Los assets nuevos (`transmision_table`, `alertas_table`, `alertas_semana_table`) leen las tablas de dbt y
 escriben las tres tablas de gold; se agregaron checks `transmision_completa` (≥ 10 pares, todos con beta
@@ -428,6 +428,7 @@ La API (`pic.api.main`, FastAPI) solo lee ese snapshot: no consulta DuckDB ni ca
 | `GET /forecast?producto=&region=&canal=` | todas las series que matchean (variedad/calidad), con p10/p50/p90 y h=1..8 |
 | `GET /alertas?semana=` | top-20 de la semana; por defecto la última |
 | `GET /canasta?ambito=rm\|nacional&semanas=` | índice, cobertura y desglose por producto de la última semana |
+| `GET /resumen` | resumen semanal (Gemini o plantilla validada) |
 
 Los filtros aceptan minúsculas, sin acentos y alias (`region=RM`, `canal=feria`). Un producto inexistente,
 una región/canal desconocida o una combinación sin pronóstico devuelven 404. Pico de memoria medido con
@@ -491,3 +492,30 @@ pronóstico pasó de 2026-11-23 a 2026-12-07.
 Advertencia: la corrida fue manual, no la primera ejecución automática del schedule (lunes 09:00).
 `mindicador.cl` sigue siendo una dependencia frágil; el fallback evita tumbar el job, pero si la fuente
 sigue caída el dólar queda cada vez más rezagado.
+
+
+## Resumen semanal con Gemini (Fase 12, día 2)
+
+`pic.summary.input` arma el input desde el snapshot: la semana, el índice de canasta nacional y de la
+RM (índice, productos y cobertura) y el top-20 de alertas. Los valores se redondean a dos decimales (la
+cobertura también se expone como porcentaje) para que el texto y el input usen exactamente los mismos
+números. El input queda guardado dentro de `api_snapshot/resumen_semanal.json` junto al resumen.
+
+`pic.summary.weekly` define el prompt: español, 3 a 5 oraciones, solo hechos del JSON, sin calcular ni
+redondear, sin información externa ni markdown. La validación posterior (`validate_summary`) extrae todos
+los números del texto, normaliza coma/punto con `Decimal` y exige que cada uno aparezca en el input
+(keys, strings y valores). Si Gemini no está disponible, devuelve un texto vacío o cita un número que no
+está en el input, se usa una plantilla determinista que también pasa la validación. El resultado incluye
+`fuente` (`gemini` o `plantilla`), `validado`, `numeros_invalidos` y `motivo`.
+
+El asset `api/resumen` depende de `api/snapshot`, está incluido en `weekly_refresh` y escribe el JSON;
+también se puede correr a mano con `make summary` (`scripts/weekly_summary.py`). `GET /resumen` lo sirve.
+El modelo se puede cambiar con `GEMINI_MODEL` (por defecto `gemini-2.5-flash`). En este entorno
+`GEMINI_API_KEY` está vacía, así que el resumen vigente usa la plantilla y el camino Gemini se verificó
+con un cliente falso; con la key configurada, la próxima corrida (o `make summary`) lo usa automáticamente.
+
+Ejemplo de resumen generado el 15-dic-2026 con la plantilla:
+
+> En la semana del 2026-12-07, el índice de canasta nacional se ubicó en 114,16 y el de la Región
+> Metropolitana en 112,45. La cobertura alcanzó 56,72 % del peso de alimentos, con 31 productos. La
+> alerta de mayor severidad fue Malaya (anomalia_precio), con severidad 65,24.

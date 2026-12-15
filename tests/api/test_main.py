@@ -1,3 +1,4 @@
+import json
 from datetime import date
 
 import pandas as pd
@@ -165,3 +166,35 @@ def test_missing_snapshot_returns_503(tmp_path):
     response = TestClient(create_app(tmp_path / "vacio")).get("/health")
 
     assert response.status_code == 503
+
+
+def test_resumen_returns_the_weekly_summary(client, tmp_path):
+    payload = {
+        "semana_inicio": "2026-12-07",
+        "texto": "El índice nacional fue 114,16.",
+        "fuente": "plantilla",
+        "validado": True,
+        "numeros_invalidos": [],
+        "motivo": "GEMINI_API_KEY no configurada",
+    }
+    (tmp_path / "resumen_semanal.json").write_text(json.dumps(payload), encoding="utf-8")
+
+    response = client.get("/resumen")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["semana_inicio"] == "2026-12-07"
+    assert body["texto"] == payload["texto"]
+    assert body["fuente"] == "plantilla"
+    assert body["validado"] is True
+    assert body["motivo"] == payload["motivo"]
+
+
+def test_resumen_returns_404_when_missing(client):
+    assert client.get("/resumen").status_code == 404
+
+
+def test_resumen_returns_503_when_invalid(client, tmp_path):
+    (tmp_path / "resumen_semanal.json").write_text("{", encoding="utf-8")
+
+    assert client.get("/resumen").status_code == 503

@@ -25,7 +25,7 @@ make bq-sandbox     # dataset gold con expiración de 55 días (proyecto canasta
 El schedule `weekly_refresh` de Dagster corre los lunes a las 09:00 (America/Santiago) y encadena todo
 el circuito: ingesta bronze (ODEPA, mindicador, INE) → `dbt build` → `gold.forecast` (entrena el champion
 y registra el alias `champion` en MLflow) → `gold.transmision` → `gold.alertas` → `gold.alertas_semana`
-→ `api.snapshot` → `publish.bq_sandbox`. Encima corren los checks de frescura, drift (PSI + MASE rodante),
+→ `api.snapshot` → (`api.resumen` y `publish.bq_sandbox`). Encima corren los checks de frescura, drift (PSI + MASE rodante),
 transmisión completa, coherencia de alertas y tamaño del snapshot.
 
 Última corrida completa: **15-dic-2026** (partición 2026, ~7,5 min). El panel quedó en la semana
@@ -39,8 +39,33 @@ make dbt-build      # silver y gold con dbt
 make forecast       # entrena el champion y publica gold.forecast
 make transmision    # ECM asimétrico + NARDL por par
 make alertas        # gold.alertas y gold.alertas_semana
+make summary        # resumen semanal (Gemini si hay GEMINI_API_KEY; si no, plantilla)
 make gold           # dbt-build + forecast + transmision + alertas
 ```
+
+## Automatización semanal (macOS)
+
+El LaunchAgent `com.priceintelligence.canasta.weekly` corre `weekly_refresh` todos los lunes a las 09:00
+(hora local del Mac). Usa las mismas particiones que el schedule de Dagster (año en curso y, en las dos
+primeras semanas de enero, también el anterior):
+
+```bash
+make install-weekly    # instala el LaunchAgent (escribe en ~/Library/LaunchAgents)
+make weekly-dry-run    # muestra las particiones sin correr el job
+make weekly            # ejecución manual; pasar --no-push no publica el snapshot
+make uninstall-weekly  # quita el agente
+```
+
+El runner es `scripts/run_weekly_refresh.py`; usa `.venv`, `.env` y las credenciales ADC de GCP. Al
+terminar, si `api_snapshot/` cambió, lo commitea y lo pushea **solo** cuando el repo está en `main`, sin
+cambios locales fuera del snapshot y sin commits locales sin pushear; Render redespliega la API. Si no
+se cumple esa condición, deja el snapshot local y lo registra en el log. Los logs del agente quedan en
+`.dagster_home/weekly_refresh.out` y `.err`; el estado se consulta con
+`launchctl print gui/$(id -u)/com.priceintelligence.canasta.weekly`.
+
+Requiere que el Mac esté encendido y con la sesión iniciada; launchd ejecuta el trabajo al despertar si
+se perdió el horario. No se usa GitHub Actions porque el pipeline necesita el warehouse DuckDB local, los
+artefactos de backtesting (no versionados) y las credenciales de BigQuery.
 
 ## Publicación en BigQuery (opcional)
 
@@ -73,11 +98,17 @@ curl "http://127.0.0.1:8000/health"
 curl "http://127.0.0.1:8000/forecast?producto=tomate&region=RM&canal=supermercado"
 curl "http://127.0.0.1:8000/alertas?semana=2026-12-07"
 curl "http://127.0.0.1:8000/canasta?ambito=rm"
+curl "http://127.0.0.1:8000/resumen"
 ```
 
 Endpoints: `/health`, `/forecast`, `/alertas` (última semana por defecto), `/canasta`
-(`ambito=rm|nacional`). Los filtros de producto, región y canal aceptan minúsculas, sin acentos y alias
-(`region=RM`, `canal=feria`).
+(`ambito=rm|nacional`) y `/resumen`. Los filtros de producto, región y canal aceptan minúsculas, sin
+acentos y alias (`region=RM`, `canal=feria`).
+
+`/resumen` devuelve el resumen semanal generado por Gemini. Si `GEMINI_API_KEY` no está configurada o la
+respuesta cita números que no están en el input, se usa una plantilla validada. El input (índice de
+canasta + top-20 de alertas) queda en `api_snapshot/resumen_semanal.json`; la validación está en
+`pic.summary.weekly`.
 
 El deploy usa `render.yaml` (runtime Python nativo, plan free) con un `requirements-api.txt` que instala
 solo FastAPI, uvicorn, pandas y pyarrow. El servicio arranca con
@@ -99,6 +130,7 @@ viaja con el repo.
 | 8. Reconciliación, TimesFM, registro y drift | S8 | completa (índice estable reconciliado con MinT-shrink; TimesFM 2.5 descartado en 200 KVI, MASE 1,450 vs 1,418 del champion; `gold.forecast` con p10/p50/p90 y alias MLflow `champion`; check de drift PSI(dy) + MASE rodante) |
 | 9. Transmisión mayorista → retail | S9 | completa (25 pares RM × 645 semanas; ADF/KPSS, Engle-Granger rechaza 16/25; ECM asimétrico con HAC: 22/25 corrigen ambos tramos, 2 cohetes y plumas, vida media mediana 8,0 semanas; NARDL con multiplicadores dinámicos; `gold.transmision`, `notebooks/03_transmision.ipynb`) |
 | 10. Alertas con control de falsas alarmas | S10 | completa (p-values conformales con calibración pooled y BH q=0,10 por semana: 44.346 → 170 alertas de anomalía; tres tipos en `gold.alertas` y top-20 en `gold.alertas_semana`; `notebooks/04_alertas_retro.ipynb`) |
-| 11. API, publicación y producción | S11 | días 1-5 implementados y verificados: snapshot de 1,77 MB, API pública en Render, asset `publish/bq_sandbox` con load jobs `WRITE_TRUNCATE`, CI con `dbt parse`, y corrida completa del job `weekly_refresh` (partición 2026) exitosa el 15-dic-2026 con panel al 2026-12-07; falta el primer disparo automático del schedule |
+| 11. API, publicación y producción | S11 | días 1-5 implementados y verificados: snapshot de 1,77 MB, API pública en Render, asset `publish/bq_sandbox` con load jobs `WRITE_TRUNCATE`, CI con `dbt parse`, y corrida completa del job `weekly_refresh` (partición 2026) exitosa el 15-dic-2026 con panel al 2026-12-07; automatización semanal con LaunchAgent de macOS instalada y probada |
+| 12. Capa final y preparación de entrevista | S12 | en curso: resumen semanal con Gemini/plantilla validada y endpoint `/resumen` implementados; faltan dashboard en Looker Studio, README final, corrida en entorno limpio y narrativa de entrevista |
 
 Los recuentos de las fases 9 y 10 en la tabla corresponden a la evaluación inicial (corte 2026-11-23); con el refresco del 15-dic-2026 la tabla viva de transmisión tiene 26 pares (23 corrigen ambos tramos, 2 asimétricos) y `gold.alertas` tiene 168 anomalías de precio. La corrida completa se detalla en `docs/resultados.md`.

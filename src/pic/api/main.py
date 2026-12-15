@@ -1,9 +1,10 @@
 """API pública sobre el snapshot parquet de gold.
 
-`/health`, `/forecast?producto=&region=&canal=`, `/alertas?semana=` y `/canasta`. Lee solo
-`api_snapshot/*.parquet`: no consulta el warehouse ni carga modelos, para caber en el free tier.
+`/health`, `/forecast?producto=&region=&canal=`, `/alertas?semana=`, `/canasta` y `/resumen`.
+Lee solo `api_snapshot/`: no consulta el warehouse ni carga modelos, para caber en el free tier.
 """
 
+import json
 import os
 import re
 import unicodedata
@@ -25,6 +26,7 @@ from pic.api.schemas import (
     ForecastResponse,
     ForecastSeries,
     HealthResponse,
+    ResumenResponse,
 )
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -197,6 +199,24 @@ def create_app(snapshot_dir: str | Path | None = None) -> FastAPI:
             for row in subset.itertuples()
         ]
         return AlertasResponse(semana=target, n=len(rows), alertas=rows)
+
+    @app.get("/resumen", response_model=ResumenResponse)
+    def resumen() -> ResumenResponse:
+        path = directory / "resumen_semanal.json"
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+        except FileNotFoundError as exc:
+            raise HTTPException(status_code=404, detail="sin resumen semanal en el snapshot") from exc
+        except json.JSONDecodeError as exc:
+            raise HTTPException(status_code=503, detail="resumen semanal inválido") from exc
+        return ResumenResponse(
+            semana_inicio=payload["semana_inicio"],
+            texto=payload["texto"],
+            fuente=payload["fuente"],
+            validado=bool(payload["validado"]),
+            numeros_invalidos=payload.get("numeros_invalidos", []),
+            motivo=payload.get("motivo"),
+        )
 
     @app.get("/canasta", response_model=CanastaResponse)
     def canasta(

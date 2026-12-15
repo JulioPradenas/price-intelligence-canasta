@@ -41,6 +41,7 @@ def test_weekly_job_covers_the_whole_gold_chain_and_leaves_out_the_ping():
         AssetKey(["gold", "alertas"]),
         AssetKey(["gold", "alertas_semana"]),
         AssetKey(["api", "snapshot"]),
+        AssetKey(["api", "resumen"]),
         AssetKey(["publish", "bq_sandbox"]),
     } <= keys
 
@@ -211,3 +212,12 @@ def test_forecast_al_dia_is_checked_after_the_forecast_asset():
     from pic.orchestration.jobs import forecast_al_dia
 
     assert AssetCheckKey(asset_key=AssetKey(["gold", "forecast"]), name="forecast_al_dia") in forecast_al_dia.asset_and_check_keys
+
+
+def test_resumen_depends_on_the_api_snapshot():
+    from pic.orchestration.definitions import defs
+
+    graph = defs.resolve_asset_graph()
+    resumen = graph.get(AssetKey(["api", "resumen"]))
+
+    assert AssetKey(["api", "snapshot"]) in resumen.parent_keys

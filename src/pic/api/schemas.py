@@ -89,3 +89,12 @@ class HealthResponse(BaseModel):
     filas_pronostico: int
     filas_alertas_semana: int
     filas_canasta: int
+
+
+class ResumenResponse(BaseModel):
+    semana_inicio: date
+    texto: str
+    fuente: str
+    validado: bool
+    numeros_invalidos: list[str] = []
+    motivo: str | None = None

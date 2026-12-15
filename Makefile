@@ -1,4 +1,4 @@
-.PHONY: setup bq-sandbox test lint dagster dbt-seed dbt-test dbt-build forecast transmision alertas gold api
+.PHONY: setup bq-sandbox test lint dagster dbt-seed dbt-test dbt-build forecast transmision alertas gold api summary weekly weekly-dry-run install-weekly uninstall-weekly
 
 DBT = uv run dbt $(1) --project-dir dbt/pic_dbt --profiles-dir dbt/pic_dbt
 
@@ -24,6 +24,21 @@ gold: dbt-build forecast transmision alertas
 
 api:
 	uv run uvicorn pic.api.main:app --reload
+
+summary:
+	uv run python scripts/weekly_summary.py
+
+weekly:
+	.venv/bin/python scripts/run_weekly_refresh.py
+
+weekly-dry-run:
+	.venv/bin/python scripts/run_weekly_refresh.py --dry-run
+
+install-weekly:
+	./scripts/install_weekly_launchd.sh
+
+uninstall-weekly:
+	./scripts/uninstall_weekly_launchd.sh
 
 setup:
 	uv sync

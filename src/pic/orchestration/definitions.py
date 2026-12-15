@@ -9,6 +9,7 @@ from pic.orchestration.assets.external import indicadores, ine_isup
 from pic.orchestration.assets.forecast import forecast_sin_drift, forecast_table
 from pic.orchestration.assets.hello import ckan_ping
 from pic.orchestration.assets.publish import publish_bq_sandbox
+from pic.orchestration.assets.summary import resumen_semanal
 from pic.orchestration.assets.transmission import transmision_completa, transmision_table
 from pic.orchestration.jobs import (
     consumidor_fresco,
@@ -36,6 +37,7 @@ defs = Definitions(
         alertas_semana_table,
         api_snapshot,
         publish_bq_sandbox,
+        resumen_semanal,
     ],
     asset_checks=[
         consumidor_fresco,
