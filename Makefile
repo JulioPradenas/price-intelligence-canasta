@@ -2,6 +2,7 @@
 
 VENV ?= .venv
 PY = $(VENV)/bin/python
+export PATH := $(CURDIR)/$(VENV)/bin:$(PATH)
 DBT = $(VENV)/bin/dbt $(1) --project-dir dbt/pic_dbt --profiles-dir dbt/pic_dbt
 
 dbt-seed:
@@ -60,4 +61,4 @@ lint:
 	$(VENV)/bin/ruff check src tests scripts
 
 dagster:
-	PATH="$(PWD)/$(VENV)/bin:$$PATH" DAGSTER_HOME=$(PWD)/.dagster_home $(VENV)/bin/dagster dev
+	DAGSTER_HOME=$(CURDIR)/.dagster_home $(VENV)/bin/dagster dev

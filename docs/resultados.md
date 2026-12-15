@@ -525,7 +525,8 @@ está en el input, se usa una plantilla determinista que también pasa la valida
 
 El asset `api/resumen` depende de `api/snapshot`, está incluido en `weekly_refresh` y escribe el JSON;
 también se puede correr a mano con `make summary` (`scripts/weekly_summary.py`). `GET /resumen` lo sirve.
-El modelo se puede cambiar con `GEMINI_MODEL` (por defecto `gemini-2.5-flash`). En este entorno
+La key se crea en Google AI Studio (<https://aistudio.google.com/app/apikey>) y se pega en `.env` como
+`GEMINI_API_KEY`. El modelo se puede cambiar con `GEMINI_MODEL` (por defecto `gemini-2.5-flash`). En este entorno
 `GEMINI_API_KEY` está vacía, así que el resumen vigente usa la plantilla y el camino Gemini se verificó
 con un cliente falso; con la key configurada, la próxima corrida (o `make summary`) lo usa automáticamente.
 `GET /resumen` se verificó en producción (200, `fuente=plantilla`, `validado=true`).

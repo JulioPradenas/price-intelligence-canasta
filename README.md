@@ -20,7 +20,7 @@ gcloud auth application-default login
 make bq-sandbox     # dataset gold con expiración de 55 días (proyecto canasta-516112, sin facturación)
 
 # Opcional, para el resumen semanal con Gemini: GEMINI_API_KEY en .env
-# (si falta, el resumen usa una plantilla validada)
+# Se crea en https://aistudio.google.com/app/apikey; si falta, el resumen usa una plantilla validada
 ```
 
 El sistema está pensado para correr en este Mac con `data/warehouse`, `data/interim` y `.env` locales; esos
