@@ -279,3 +279,61 @@ Tres pares más dan Wald significativo (Tomate/kg/Supermercado, Pepino ensalada/
 El resultado es casi insensible al ancho de banda HAC: con 4, 8, 12, 25 y 52 rezagos se mantienen los mismos 2 asimétricos, y solo al llevar la banda a 104 semanas (dos años) aparece un tercero. Los 5 pares con p < 0,05 en todas las bandas son los mismos en cualquier caso. También es estable al número de rezagos del ECM (1 a 6).
 
 Queda un límite honesto: con 25 pares, 2 asimétricos significativos no permiten decir que la asimetría sea un fenómeno general del retail de frutas y hortalizas en la RM. Lo que sí se puede afirmar es que existe en manzana de supermercado y en tomate de feria, y que en los pares restantes la evidencia no alcanza para rechazar simetría.
+
+## NARDL y multiplicadores dinámicos (Fase 9, día 5)
+
+`pic.transmission.nardl` estima un NARDL de Shin, Yu y Greenwood-Nimmo escrito a mano. En vez de partir
+el error de equilibrio por signo, parte **el shock** del mayorista en sumas parciales acumuladas:
+`mayor_pos` acumula los cambios positivos y `mayor_neg` los negativos. Con eso se estima
+
+    Δretail_t = c + ρ·retail_{t-1} + θ⁺·mayor_pos_{t-1} + θ⁻·mayor_neg_{t-1}
+                  + Σφ_i·Δretail_{t-i} + Σ(ω_j⁺·Δpos_{t-j} + ω_j⁻·Δneg_{t-j}) + ε_t
+
+y se reportan los multiplicadores dinámicos acumulados: cuánto se mueve el retail en h semanas ante un
+alza permanente del mayorista, y cuánto ante una baja. El valor de largo plazo es **θ/(−ρ)**, no el
+último punto de la trayectoria: con ρ = −0,05 el ajuste es tan lento que a 24 semanas la trayectoria aún
+va 45 % por debajo del valor final, y en algunos pares lo sobre-pasa al principio. La tabla trae ambos
+(`mult_lp_*` analítico y `mult_24_*` truncado) para que la diferencia quede a la vista.
+
+**El Wald de largo plazo no sirve como veredicto en este diseño.** Las sumas parciales están
+correlacionadas en −0,99, así que θ⁺ y θ⁻ se estiman con correlación de 0,99994 y el error estándar de su
+diferencia queda ~70 veces por debajo de los errores estándar individuales. El test declara significativa
+cualquier diferencia de cuarto decimal: en tomate de feria libre θ⁺ = 0,3164 y θ⁻ = 0,3137 (0,9 % de
+diferencia) da p = 0,0000. Por eso el campo `asimetrico_largo_plazo` se conserva solo para trazabilidad y
+el veredicto que se usa es `asimetrico_con_umbral`, que exige además que la diferencia relativa entre
+multiplicadores supere el 10 %.
+
+| Veredicto | Pares |
+|---|---|
+| Wald crudo p < 0,05 | 20 de 25 |
+| Wald + umbral económico del 10 % | 2 de 25 |
+| Diferencia mediana entre θ⁺ y θ⁻ | 0,0013 |
+
+Los dos pares con asimetría de nivel son **Coliflor/unidad/Supermercado** (multiplicador de largo plazo
+0,166 en alzas vs 0,144 en bajas, 13,5 % de diferencia) y **Espinaca/kg/Supermercado** (0,164 vs 0,144,
+12,3 %). Ambos son de supermercado y con ρ ≈ −0,05, o sea ajuste lentísimo.
+
+### Los dos modelos no coinciden, y está bien
+
+El ECM marca como asimétricos en **velocidad** a manzana de supermercado y tomate de feria libre; el
+NARDL marca como asimétricos en **nivel** a coliflor y espinaca de supermercado. No es una contradicción:
+son dimensiones distintas. Manzana y tomate son cohetes y plumas clásicos, suben rápido y bajan lento
+**llegando al mismo nivel** (en el NARDL su diferencia relativa es 2,3 % y 0,9 %). Coliflor y espinaca
+llegan a niveles distintos con velocidad parecida.
+
+Cada modelo tiene su propia advertencia, y conviene no aplicar la de uno al otro: el veredicto del ECM
+exige que los dos tramos corrijan (si no, hay divergencia), y el del NARDL exige superar el umbral
+económico (si no, el Wald está midiendo colinealidad).
+
+### Producto
+
+`scripts/build_transmision.py` junta ambos modelos en `gold.transmision`: 25 filas, una por par, con los
+coeficientes y vidas medias del ECM y los multiplicadores y la asimetría relativa del NARDL. Incluye
+`corrige_ambos_tramos` para filtrar los pares donde la asimetría del ECM no es interpretable.
+`notebooks/03_transmision.ipynb` recorre los resultados con el gráfico de velocidad por tramo y los
+multiplicadores dinámicos de los dos pares asimétricos más un simétrico de contraste.
+
+Un bug que vale la pena registrar: la primera versión del multiplicador dividía la suma de los ω por
+(1 − Σφ) e ignoraba θ, lo que daba 0,21 donde correspondía 0,83. La derivación ECM→ARDL y una
+simulación del escalón con los coeficientes estimados lo detectaron; hoy el test compara la recursión
+contra esa simulación independiente.
