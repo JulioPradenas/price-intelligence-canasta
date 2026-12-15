@@ -12,9 +12,11 @@ Supuestos (ajustables): 12 semanas a 10 h/sem según la estimación de Notion. L
 **Revisión 28-nov-2026 (versión gratuita).** GCP exige tarjeta para el trial y el free tier, y Cloud Run necesita facturación. Hugging Face exige plan PRO para crear Docker Spaces. Por eso:
 
 - El warehouse principal pasa a **DuckDB local** con `dbt-duckdb`.
-- **BigQuery sandbox** (sin tarjeta) se usa solo para publicar las tablas chicas de gold que lee Looker Studio.
+- **BigQuery sandbox** (sin tarjeta) se usa solo para publicar las tablas chicas de gold que puede leer Looker Studio; la demo usa el dashboard local.
 - La API se despliega en **Render free**, que funciona sin método de pago.
 - Gemini se usa con la **API key de AI Studio** en el free tier.
+
+**Actualización 15-dic-2026:** el dashboard se implementó local en la API (`/dashboard`); BigQuery y Looker Studio quedan como opción de publicación/consulta.
 
 ---
 
@@ -323,6 +325,8 @@ price-intelligence-canasta/
 
 **Entregable:** proyecto demo-ready.
 
+**Estado (15-dic-2026):** dashboard local, README final y guía de demo completos. Notion, CV y ensayo quedan fuera del repositorio.
+
 ---
 
 ## Orden de recorte si hay atraso
@@ -330,7 +334,7 @@ price-intelligence-canasta/
 1. TimesFM (S8 día 3)
 2. NARDL (S9 día 5); se queda el ECM asimétrico
 3. Tuning con Optuna (S7 día 4)
-4. Looker Studio y publicación al sandbox (S12 día 1, parte de S11 día 4); el dashboard se reemplaza por gráficos en el README
+4. Looker Studio y publicación al sandbox (opcional; el dashboard local ya está implementado y no depende de BigQuery)
 5. CI (S11 día 5)
 
 Lo que no se recorta: backtesting vs baselines, intervalos calibrados, FDR en alertas, API desplegada.
@@ -387,11 +391,10 @@ git push                         # Render redespliega desde GitHub
 
 ---
 
-## Guion de demo para la entrevista (~5 min)
+## Guía de demo para la entrevista
 
-1. **Fuente y pipeline** — Lineage de Dagster desde CKAN de ODEPA hasta gold; mostrar asset checks y el mapa de cobertura que justificó la ventana de entrenamiento.
-2. **Forecast** — `GET /forecast?producto=tomate&region=RM&canal=supermercado` en la URL de Render (despertada antes de la demo); luego la tabla de backtesting: champion vs SeasonalNaive en MASE y cobertura de intervalos.
-3. **Alertas y transmisión** — top-20 de la semana en Looker Studio, una alerta concreta explicada con su p-value ajustado y el resultado de asimetría mayorista → retail del mismo producto; cerrar con el resumen de Gemini y la validación de números, y con la decisión de arquitectura de costo cero.
+Lista de puntos para explicar el proyecto, el flujo técnico, las cuatro páginas del dashboard y el uso
+aplicado: [guia-demo.md](guia-demo.md). El recorrido usa el dashboard local y la API, no Looker Studio.
 
 ---
 

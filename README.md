@@ -8,6 +8,8 @@ Costo: USD 0 y sin tarjeta de crédito. El warehouse es DuckDB local; solo las t
 
 Plan: [docs/implementation-plan-price-intelligence-canasta.md](docs/implementation-plan-price-intelligence-canasta.md)
 
+Guía de demo: [docs/guia-demo.md](docs/guia-demo.md)
+
 ## Setup
 
 ```bash
@@ -26,6 +28,33 @@ make bq-sandbox     # dataset gold con expiración de 55 días (proyecto canasta
 El sistema está pensado para correr en este Mac con `data/warehouse`, `data/interim` y `.env` locales; esos
 datos no se versionan y no se busca reproducibilidad desde un clon. Los targets usan `.venv/bin` para que
 la demo no dependa de `uv`; `make setup` crea el entorno con `uv sync`.
+
+## Arquitectura
+
+```mermaid
+flowchart LR
+    SCHED["LaunchAgent · make weekly"] --> DAG["Dagster · weekly_refresh"]
+    DAG --> SRC["ODEPA · INE · mindicador"]
+    SRC --> BRONZE[("bronze DuckDB")]
+    BRONZE --> DBT["dbt · silver/gold"]
+    DBT --> GOLD[("fct_precio_semanal · canasta · brecha")]
+    GOLD --> FCST["LightGBM global · 8 semanas + MLflow"]
+    GOLD --> TRANS["ECM/NARDL · transmisión"]
+    GOLD --> ALERT["Conformal + FDR · alertas"]
+    GOLD --> SNAP[("api_snapshot · parquet + resumen")]
+    FCST --> SNAP
+    TRANS --> SNAP
+    ALERT --> SNAP
+    SNAP --> API["FastAPI · Render"]
+    API --> DASH["Dashboard /dashboard"]
+    GOLD --> BQ[("BigQuery sandbox")]
+    FCST --> BQ
+    TRANS --> BQ
+    ALERT --> BQ
+```
+
+El batch corre en el Mac (LaunchAgent/Dagster); la API y el dashboard corren en Render y leen el
+snapshot; BigQuery es una copia opcional de las tablas chicas de gold.
 
 ## Pipeline
 
@@ -142,6 +171,9 @@ las cuatro páginas son:
 | `/dashboard/brecha` | ratio supermercado/feria por región, productos sobre su p90 y mayores brechas |
 | `/dashboard/alertas` | evolución semanal por tipo y tabla del top-20 |
 
+KVI (Key Value Items) son los 20 productos clave por peso y frecuencia de compra (49,5 % del peso de
+alimentos; 1.115 de 1.614 series); la canasta los usa para priorizar alertas.
+
 El dashboard lee el snapshot (`api_snapshot/`), así que se actualiza con el mismo pipeline y redeploy que
 la API. En Render queda en <https://price-intelligence-canasta-api.onrender.com/dashboard>; localmente se
 abre en `http://127.0.0.1:8000/dashboard` después de `make api`.
@@ -158,6 +190,56 @@ solo FastAPI, uvicorn, pandas y pyarrow. El servicio arranca con
 check. Está desplegado y conectado a `main`; cada push redeploya. El snapshot versionado en `api_snapshot/`
 viaja con el repo.
 
+## Resultados
+
+Corte de evaluación: **2026-11-23** (backtesting y retrospectivas). El corte vivo tras la corrida del
+15-dic-2026 es **2026-12-07**. El backtest del modelo global usa 11 orígenes y 1.614 series (135.576
+pronósticos); MASE menor es mejor.
+
+| Modelo | MASE | Cobertura 80 % | Cobertura 90 % |
+|---|---|---|---|
+| Naive | 1,818 | 80,3 % | 90,1 % |
+| SeasonalNaive | 3,517 | 79,6 % | 88,6 % |
+| AutoETS | 1,712 | 79,7 % | 89,8 % |
+| AutoARIMA | 1,690 | 79,8 % | 89,8 % |
+| **LightGBM global** | **1,647** | **79,8 %** | **89,8 %** |
+
+El champion tuneado queda en 1,646 vs 1,647: el tuning no cambia el resultado. Gana a AutoARIMA en
+50,9 % de las series y a SeasonalNaive en 94,5 %. Detalle por horizonte y por segmento en
+[docs/resultados.md](docs/resultados.md).
+
+| Bloque | Resultado |
+|---|---|
+| Transmisión | 25 pares RM × 645 semanas; Engle-Granger rechaza 16/25; el ECM corrige ambos tramos en 22/25; 2 pares con asimetría válida; vida media mediana 8,0 semanas. |
+| Alertas | 44.346 alertas de anomalía sin FDR → 170 con BH q=0,10 por semana; 3 tipos; top-20 semanal. |
+| Tablas vivas (15-dic-2026) | 26 pares (23 corrigen ambos, 2 asimétricos); 23.498 alertas (168 anomalías) y 12.160 filas en el top-20. |
+
+## Limitaciones y decisiones
+
+- **La banda del índice no es un intervalo de confianza:** es el mínimo y máximo móvil de 52 semanas.
+- **Pronóstico de precio, no de variación ni binario:** el modelo entrega p10/p50/p90; la variación se calcula. No simula escenarios del tipo “IPC +X % ⇒ Malaya +Y %”; el IPC se usa para ponderar la canasta.
+- **La mejora es modesta:** LightGBM 1,647 vs AutoARIMA 1,690 (2,6 %); gana a AutoARIMA en 50,9 % de las series.
+- **Asimetría acotada:** es válida en 2 de 25 pares (manzana de supermercado y tomate de feria); no es un fenómeno general.
+- **El batch depende del Mac:** LaunchAgent/Dagster corren local; si el Mac está apagado, Render, el dashboard y BigQuery conservan el último corte. BigQuery expira a los 55 días.
+- **mindicador es intermitente:** si falla, se reutilizan los datos existentes; el h=8 puede quedar sin el rezago de dólar observado y el job sigue.
+- **Métricas al corte 2026-11-23:** el refresco semanal actualiza las tablas vivas, pero no recalcula notebooks ni backtests.
+- **API pública sin auth y Render free:** cold start de ~1 min; no es un servicio de alta disponibilidad.
+
+## Por qué cuesta USD 0
+
+- DuckDB, dbt, Dagster, MLflow, LightGBM y FastAPI corren local y son open source.
+- Render free aloja la API; GitHub Actions da CI gratis en un repo público.
+- BigQuery sandbox no requiere facturación; solo seis tablas chicas de gold y expiración de 55 días.
+- La API lee parquet versionados; no hay base de datos pagada.
+- Gemini usa el free tier de AI Studio; si falta key o cuota, el resumen cae a la plantilla.
+- Costo real: la Mac debe estar encendida para el batch semanal; si está apagada, la vitrina sigue con el último corte.
+
+## Guía de demo
+
+La lista de puntos para explicar proyecto, flujo técnico, páginas del dashboard y uso aplicado está en
+[docs/guia-demo.md](docs/guia-demo.md). Recorrido corto: `make weekly` → snapshot/BigQuery/push →
+Render → `/dashboard` → `/dashboard/kvi` → `/dashboard/brecha` → `/dashboard/alertas` → `/resumen` o `/docs`.
+
 ## Estado
 
 | Fase | Semana | Estado |
@@ -173,6 +255,6 @@ viaja con el repo.
 | 9. Transmisión mayorista → retail | S9 | completa (25 pares RM × 645 semanas; ADF/KPSS, Engle-Granger rechaza 16/25; ECM asimétrico con HAC: 22/25 corrigen ambos tramos, 2 cohetes y plumas, vida media mediana 8,0 semanas; NARDL con multiplicadores dinámicos; `gold.transmision`, `notebooks/03_transmision.ipynb`) |
 | 10. Alertas con control de falsas alarmas | S10 | completa (p-values conformales con calibración pooled y BH q=0,10 por semana: 44.346 → 170 alertas de anomalía; tres tipos en `gold.alertas` y top-20 en `gold.alertas_semana`; `notebooks/04_alertas_retro.ipynb`) |
 | 11. API, publicación y producción | S11 | días 1-5 implementados y verificados: snapshot de 1,93 MB, API pública en Render, asset `publish/bq_sandbox` con load jobs `WRITE_TRUNCATE`, CI con `dbt parse`, y corrida completa del job `weekly_refresh` (partición 2026) exitosa el 15-dic-2026 con panel al 2026-12-07; automatización semanal con LaunchAgent de macOS instalada, probada con kickstart y con auto-push real verificado |
-| 12. Capa final y preparación de entrevista | S12 | en curso: resumen semanal con Gemini verificado, `/resumen` servido en producción y dashboard local de 4 páginas en `/dashboard`; faltan README final y narrativa de entrevista |
+| 12. Capa final y preparación de entrevista | S12 | completo en el repo: resumen semanal con Gemini verificado, `/resumen` en producción, dashboard local de 4 páginas, README final y guía de demo; Notion, CV y ensayo quedan fuera del repo |
 
 Los recuentos de las fases 9 y 10 en la tabla corresponden a la evaluación inicial (corte 2026-11-23); con el refresco del 15-dic-2026 la tabla viva de transmisión tiene 26 pares (23 corrigen ambos tramos, 2 asimétricos) y `gold.alertas` tiene 168 anomalías de precio. La corrida completa se detalla en `docs/resultados.md`.
