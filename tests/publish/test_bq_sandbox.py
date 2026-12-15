@@ -1,6 +1,9 @@
+import io
 from datetime import UTC, datetime, timedelta
 
 import duckdb
+import pyarrow as pa
+import pyarrow.parquet as pq
 import pytest
 from dagster import materialize
 from google.cloud import bigquery
@@ -95,3 +98,17 @@ def test_bq_resource_requires_a_project():
     with pytest.raises(RuntimeError, match="GCP_PROJECT"):
         BigQueryResource(project="").dataset_id()
     assert BigQueryResource(project="proyecto").dataset_id() == "proyecto.gold"
+
+
+def test_publish_exports_timestamp_columns_as_dates():
+    con = duckdb.connect(":memory:")
+    con.execute("CREATE SCHEMA gold")
+    con.execute("CREATE TABLE gold.forecast (unique_id VARCHAR, ds TIMESTAMP_NS, cutoff TIMESTAMP_NS, h BIGINT)")
+    con.execute("INSERT INTO gold.forecast VALUES ('s1', TIMESTAMP '2026-12-07', TIMESTAMP '2026-12-07', 1)")
+    client = _FakeClient()
+
+    publish_tables(con, client, "proyecto.gold", tables=("forecast",))
+
+    schema = pq.read_schema(io.BytesIO(client.loads[0]["bytes"]))
+    assert pa.types.is_date32(schema.field("ds").type)
+    assert pa.types.is_date32(schema.field("cutoff").type)

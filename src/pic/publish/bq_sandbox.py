@@ -31,10 +31,23 @@ class PublishedTable:
     bytes: int
 
 
+def _export_query(con, table: str) -> str:
+    """Proyecta la tabla casteando fechas/timestamps a DATE para que BigQuery no los cargue como INTEGER."""
+    columns = []
+    for name, dtype, *_ in con.execute(f"DESCRIBE gold.{table}").fetchall():
+        quoted = str(name).replace('"', '""')
+        kind = str(dtype).upper()
+        if kind == "DATE" or kind.startswith("TIMESTAMP"):
+            columns.append(f'CAST("{quoted}" AS DATE) AS "{quoted}"')
+        else:
+            columns.append(f'"{quoted}"')
+    return f"SELECT {', '.join(columns)} FROM gold.{table}"
+
+
 def _export_table(con, table: str, path: Path) -> int:
     if table not in PUBLISH_TABLES:
         raise ValueError(f"tabla no permitida: {table}")
-    con.execute(f"COPY (SELECT * FROM gold.{table}) TO ? (FORMAT PARQUET)", [str(path)])
+    con.execute(f"COPY ({_export_query(con, table)}) TO ? (FORMAT PARQUET)", [str(path)])
     return path.stat().st_size
 
 
