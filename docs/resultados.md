@@ -255,3 +255,27 @@ Día 3 (`pic.transmission.cointegration`): Engle-Granger rechaza la no cointegra
 **Advertencia sobre la lectura de Johansen.** Que rechace en el 100 % de los pares y que en 19 de 25 el rango estimado sea 2 (es decir, "ambas series estacionarias") no es evidencia de una cointegración más fuerte, sino de que la lectura clásica I(1)+cointegración no describe bien estos datos. El ratio de varianza (desvío del nivel sobre el de su primera diferencia) lo muestra: con 645 semanas un paseo aleatorio puro daría cerca de √(645/3) ≈ 14,7, y los niveles observados dan mediana 3,2 (rango 1,9 a 9,6). El spread da mediana 1,57. Las series son muy persistentes pero **revierten a la media**, así que el spread revierte en buena medida por construcción y la cointegración no aporta como discriminador entre pares.
 
 Consecuencia para el día 4: el ECM se estima igual, porque mide velocidad y asimetría de ajuste, no solo la existencia de un vector. Pero la vida media que salga del ECT se reporta como la de un ajuste ya conocido, y los pares se comparan entre sí por asimetría, no por "ser o no cointegrados".
+
+## ECM asimétrico y "cohetes y plumas" (Fase 9, día 4)
+
+`pic.transmission.ecm` estima, para cada par, la relación estática de largo plazo `log_retail = a + b·log_mayor` y luego el ECM con el error de equilibrio partido por signo: `ect_arriba = max(ect, 0)` (el retail está caro) y `ect_abajo = min(ect, 0)` (el retail está barato). Errores HAC de Newey-West con 52 rezagos, rezagos de las diferencias elegidos por AIC entre 1 y 4. El test de Wald contrasta igualdad de los dos coeficientes.
+
+La lectura de la asimetría tiene una trampa que conviene dejar escrita: con el ECT partido, **el signo del coeficiente no indica la dirección del precio**. La velocidad con que el retail baja es |b_arriba| y la velocidad con que sube es |b_abajo|. "Cohetes y plumas" es que suba más rápido de lo que baja, o sea |b_abajo| > |b_arriba|.
+
+Antes de interpretar la asimetría se exige que los dos tramos corrijan hacia el equilibrio (ambos coeficientes negativos). Un `b_arriba` positivo significa que el retail sigue subiendo cuando ya está caro: eso es divergencia, no transmisión, y la relación estática no describe un equilibrio estable para ese par.
+
+| Resultado | Pares |
+|---|---|
+| Corrigen ambos tramos | 22 de 25 |
+| Asimétricos con Wald p < 0,05 (entre los que corrigen) | 2 |
+| Cohetes y plumas | 2 |
+| Plumas y cohetes | 0 |
+| Vida media mediana del ajuste | 8,0 semanas |
+
+Los dos pares asimétricos válidos son **Manzana/kg/Supermercado** (p = 0,003; sube en 5,2 semanas, baja en 17,5) y **Tomate/kg/Feria libre** (p = 0,010; sube en 1,9 semanas, baja en 11,5). En ambos el retail responde mucho más rápido a un alza mayorista que a una baja: el patrón clásico de cohetes y plumas.
+
+Tres pares más dan Wald significativo (Tomate/kg/Supermercado, Pepino ensalada/unidad/Feria libre, Coliflor/unidad/Supermercado) pero **no** se cuentan: tienen `b_arriba` positivo y por lo tanto no corrigen en el tramo en que el retail está caro.
+
+El resultado es casi insensible al ancho de banda HAC: con 4, 8, 12, 25 y 52 rezagos se mantienen los mismos 2 asimétricos, y solo al llevar la banda a 104 semanas (dos años) aparece un tercero. Los 5 pares con p < 0,05 en todas las bandas son los mismos en cualquier caso. También es estable al número de rezagos del ECM (1 a 6).
+
+Queda un límite honesto: con 25 pares, 2 asimétricos significativos no permiten decir que la asimetría sea un fenómeno general del retail de frutas y hortalizas en la RM. Lo que sí se puede afirmar es que existe en manzana de supermercado y en tomate de feria, y que en los pares restantes la evidencia no alcanza para rechazar simetría.
