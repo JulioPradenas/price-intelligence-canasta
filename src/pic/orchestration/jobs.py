@@ -41,7 +41,9 @@ def _max_date(warehouse: WarehouseResource, query: str) -> date | None:
         return None
     finally:
         con.close()
-    return None if value is None else date.fromisoformat(str(value))
+    if value is None:
+        return None
+    return value.date() if isinstance(value, datetime) else date.fromisoformat(str(value))
 
 
 def _freshness(table: str, latest: date | None, today: date) -> AssetCheckResult:
@@ -72,6 +74,26 @@ def mayorista_fresco(warehouse: WarehouseResource) -> AssetCheckResult:
 def panel_gold_fresco(warehouse: WarehouseResource) -> AssetCheckResult:
     latest = _max_date(warehouse, "SELECT max(semana_inicio) FROM gold.fct_precio_semanal")
     return _freshness("gold.fct_precio_semanal", latest, date.today())
+
+@asset_check(
+    asset=AssetKey(["gold", "fct_precio_semanal"]),
+    description="El corte de gold.forecast coincide con la última semana del panel; avisa si el pronóstico quedó atrás del precio.",
+)
+def forecast_al_dia(warehouse: WarehouseResource) -> AssetCheckResult:
+    panel = _max_date(warehouse, "SELECT max(semana_inicio) FROM gold.fct_precio_semanal")
+    cutoff = _max_date(warehouse, "SELECT max(cutoff) FROM gold.forecast")
+    if panel is None or cutoff is None:
+        return AssetCheckResult(
+            passed=False,
+            severity=AssetCheckSeverity.WARN,
+            metadata={"motivo": "sin datos", "panel": str(panel), "forecast": str(cutoff)},
+        )
+    desfase = (panel - cutoff).days // 7
+    return AssetCheckResult(
+        passed=desfase <= 0,
+        severity=AssetCheckSeverity.WARN,
+        metadata={"panel": str(panel), "forecast": str(cutoff), "semanas_desfase": desfase},
+    )
 
 
 def years_to_refresh(today: date) -> list[str]:
