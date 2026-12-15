@@ -1,5 +1,7 @@
 # Price Intelligence de la canasta
 
+[![CI](https://github.com/JulioPradenas/price-intelligence-canasta/actions/workflows/ci.yml/badge.svg)](https://github.com/JulioPradenas/price-intelligence-canasta/actions/workflows/ci.yml)
+
 Forecasting probabilístico de precios semanales (ODEPA) por producto × región × tipo de punto, transmisión mayorista → retail y alertas con control de falsas alarmas.
 
 Costo: USD 0 y sin tarjeta de crédito. El warehouse es DuckDB local; solo las tablas chicas de gold se publican en el sandbox de BigQuery para Looker Studio, y la API corre en Render free.
