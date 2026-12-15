@@ -34,6 +34,8 @@ def test_weekly_job_covers_bronze_and_dbt_and_leaves_out_the_ping():
 
     assert {AssetKey(["bronze", "odepa_consumidor"]), AssetKey(["gold", "fct_indice_canasta"]), AssetKey(["silver", "kvi"])} <= keys
     assert AssetKey("ckan_ping") not in keys
+    # El fit de 1.614 series no va en el refresh de ingesta; se publica con scripts/publish_forecast.py.
+    assert AssetKey(["gold", "forecast"]) not in keys
 
 
 def test_schedule_requests_the_current_year_partition_every_monday():
