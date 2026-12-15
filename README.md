@@ -23,6 +23,10 @@ make bq-sandbox     # dataset gold con expiración de 55 días (proyecto canasta
 # (si falta, el resumen usa una plantilla validada)
 ```
 
+El sistema está pensado para correr en este Mac con `data/warehouse`, `data/interim` y `.env` locales; esos
+datos no se versionan y no se busca reproducibilidad desde un clon. Los targets usan `.venv/bin` para que
+la demo no dependa de `uv`; `make setup` crea el entorno con `uv sync`.
+
 ## Pipeline
 
 El schedule `weekly_refresh` de Dagster corre los lunes a las 09:00 (America/Santiago) y encadena todo
@@ -70,6 +74,18 @@ Requiere que el Mac esté encendido y con la sesión iniciada; launchd ejecuta e
 se perdió el horario. No se usa GitHub Actions porque el pipeline necesita el warehouse DuckDB local, los
 artefactos de backtesting (no versionados) y las credenciales de BigQuery. La integración se probó con
 `launchctl kickstart` (exit 0, 145–192 s); el auto-push real dejó el commit `719a2e8` con el repo limpio.
+
+## Servicios locales para la demo
+
+```bash
+make api       # API local en http://127.0.0.1:8000 (documentación en /docs)
+make dagster   # UI de Dagster en http://127.0.0.1:3000
+make mlflow    # UI de MLflow en http://127.0.0.1:5001 (el puerto 5000 lo usa AirPlay en macOS)
+make summary   # regenera api_snapshot/resumen_semanal.json desde el snapshot
+```
+
+`make dagster` y `make mlflow` levantan servidores en primer plano; se cortan con Ctrl+C. La API local
+lee el snapshot y sirve los mismos endpoints que Render.
 
 ## Publicación en BigQuery (opcional)
 
@@ -135,6 +151,6 @@ viaja con el repo.
 | 9. Transmisión mayorista → retail | S9 | completa (25 pares RM × 645 semanas; ADF/KPSS, Engle-Granger rechaza 16/25; ECM asimétrico con HAC: 22/25 corrigen ambos tramos, 2 cohetes y plumas, vida media mediana 8,0 semanas; NARDL con multiplicadores dinámicos; `gold.transmision`, `notebooks/03_transmision.ipynb`) |
 | 10. Alertas con control de falsas alarmas | S10 | completa (p-values conformales con calibración pooled y BH q=0,10 por semana: 44.346 → 170 alertas de anomalía; tres tipos en `gold.alertas` y top-20 en `gold.alertas_semana`; `notebooks/04_alertas_retro.ipynb`) |
 | 11. API, publicación y producción | S11 | días 1-5 implementados y verificados: snapshot de 1,77 MB, API pública en Render, asset `publish/bq_sandbox` con load jobs `WRITE_TRUNCATE`, CI con `dbt parse`, y corrida completa del job `weekly_refresh` (partición 2026) exitosa el 15-dic-2026 con panel al 2026-12-07; automatización semanal con LaunchAgent de macOS instalada, probada con kickstart y con auto-push real verificado |
-| 12. Capa final y preparación de entrevista | S12 | en curso: resumen semanal con Gemini/plantilla validada y `/resumen` servido en producción; faltan dashboard en Looker Studio, README final, corrida en entorno limpio y narrativa de entrevista |
+| 12. Capa final y preparación de entrevista | S12 | en curso: resumen semanal con Gemini/plantilla validada y `/resumen` servido en producción; faltan dashboard en Looker Studio, README final y narrativa de entrevista |
 
 Los recuentos de las fases 9 y 10 en la tabla corresponden a la evaluación inicial (corte 2026-11-23); con el refresco del 15-dic-2026 la tabla viva de transmisión tiene 26 pares (23 corrigen ambos tramos, 2 asimétricos) y `gold.alertas` tiene 168 anomalías de precio. La corrida completa se detalla en `docs/resultados.md`.
