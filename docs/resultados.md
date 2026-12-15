@@ -193,3 +193,46 @@ Límite: la mejora del global sobre AutoARIMA es chica (2,6 % en MASE, 2,7 % en 
 - **Dónde está la ganancia:** frutas, donde el precio mayorista rezagado y el calendario aportan información que una serie sola no tiene. En grupos de precio estable (pan, abarrotes, carne bovina) AutoARIMA es igual o ligeramente mejor.
 
 **Criterio de champion** (`docs/adr/003-champion-modelo-global.md`): LightGBM global con parámetros tuneados.
+
+## Reconciliación del índice (Fase 8, días 1 y 2)
+
+Se reconcilian **contribuciones** `100 · w_i · precio_relativo` (canasta → clase IPC → producto), no los precios. El grupo IPC de alimentos es un solo nodo, así que el nivel intermedio es la clase (pan/cereales, carnes, lácteos, aceites, frutas, hortalizas, azúcar).
+
+Canasta estable: 23 productos con dato las 644 semanas (2014-07-21 a 2026-11-23), peso IPC 48,8 % de la división de alimentos, renormalizado a 1. Se interpola el lunes faltante 2022-05-02 para la grilla W-MON. El índice estable correlaciona 0,999 con el publicado (MAE ~0,6 puntos). Código: `pic.forecasting.reconcile`, `scripts/reconcile_index.py`.
+
+Backtest de 12 orígenes, h = 8, mismo marco que los precios. LightGBM sobre las ~62 series de la jerarquía (2 ámbitos × (1 + 7 clases + 23 productos)). Coherencia BottomUp y MinT-shrink: brecha 0.
+
+| Ámbito | Directo | BottomUp | MinT-shrink | Naive |
+|---|---|---|---|---|
+| Nacional | **1,860** | 2,129 | 1,892 | 2,434 |
+| RM | 2,351 | **2,127** | 2,341 | 2,526 |
+| Ambos | **2,105** | 2,128 | 2,116 | 2,480 |
+
+| h | Directo | BottomUp | MinT-shrink | Naive |
+|---|---|---|---|---|
+| 1 | 1,317 | **1,305** | 1,349 | 1,387 |
+| 4 | 2,178 | 2,181 | **2,119** | 2,426 |
+| 8 | 3,251 | 3,443 | **3,232** | 3,692 |
+
+Lectura: el directo ya es coherente a nivel canasta en promedio nacional; MinT-shrink empata o mejora un poco en horizontes largos y BottomUp ayuda en RM. Ninguno degrada el índice respecto de Naive. Se conserva MinT-shrink como método de producción para el índice reconciliado.
+
+## TimesFM (Fase 8, día 3)
+
+Benchmark acotado a **200 series KVI**, 12 orígenes, h = 8, TimesFM 2.5 200M en CPU (`scripts/bench_timesfm.py`). Dependencia opcional: `uv run --with 'timesfm[torch]'`. Carga del checkpoint ~0,6 min; inferencia de los 12 orígenes ~0,6 min. No se agrega a `pyproject.toml`.
+
+Sobre las mismas 200 series y los 11 orígenes del conformal:
+
+| Modelo | MASE |
+|---|---|
+| AutoARIMA | **1,397** |
+| LightGBM (champion) | 1,418 |
+| TimesFM 2.5 | 1,450 |
+| Naive | 1,575 |
+
+TimesFM gana a LightGBM en el 52 % de las series y a AutoARIMA en el 40,5 %. Mejora a Naive (1,450 contra 1,596 en los 12 orígenes) pero no supera al champion ni al mejor baseline. **Se descarta para producción** (encaja con el orden de recorte del plan). El script y `data/interim/timesfm_metricas.csv` quedan como evidencia del timebox.
+
+## Pronóstico productivo y drift (Fase 8, días 4 y 5)
+
+`scripts/publish_forecast.py` ajusta el champion con todo el histórico, registra el Booster en MLflow (`precio_canasta`, alias `champion`) y escribe `gold.forecast` con p10/p50/p90 a 8 semanas. Anchos: cuantiles conformal del backtest por horizonte. Corte 2026-11-23: 12.912 filas (1.614 series × 8). Asset Dagster `gold/forecast` carga el parquet; queda fuera de `weekly_refresh`.
+
+Drift (`pic.forecasting.drift`, check `forecast_sin_drift`): PSI de la primera diferencia del log precio entre la ventana reciente de 12 semanas y la adyacente anterior, umbral 0,25; MASE del último origen vs backtest, umbral 1,25×. Con el panel actual: PSI(dy) = 0,009, MASE rodante 1,828 contra 1,642 del backtest → check en verde. No se usa PSI sobre niveles de precio o dólar: la inflación y el FX lo disparan siempre.
