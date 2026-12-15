@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: price-intelligence-canasta-api
+    runtime: python
+    plan: free
+    region: oregon
+    autoDeploy: true
+    buildCommand: pip install -r requirements-api.txt
+    startCommand: uvicorn pic.api.main:app --app-dir src --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"

@@ -41,6 +41,7 @@ def test_weekly_job_covers_the_whole_gold_chain_and_leaves_out_the_ping():
         AssetKey(["gold", "alertas"]),
         AssetKey(["gold", "alertas_semana"]),
         AssetKey(["api", "snapshot"]),
+        AssetKey(["publish", "bq_sandbox"]),
     } <= keys
 
 
@@ -193,3 +194,14 @@ def test_api_snapshot_check_passes_with_the_three_files(tmp_path, monkeypatch):
     result = api_assets.api_snapshot_bajo_limite.node_def.compute_fn.decorated_fn()
 
     assert result.passed
+
+
+def test_publish_depends_on_gold_tables_and_the_snapshot():
+    from pic.orchestration.definitions import defs
+
+    graph = defs.resolve_asset_graph()
+    publish = graph.get(AssetKey(["publish", "bq_sandbox"]))
+
+    assert AssetKey(["gold", "forecast"]) in publish.parent_keys
+    assert AssetKey(["gold", "fct_brecha_canal"]) in publish.parent_keys
+    assert AssetKey(["api", "snapshot"]) in publish.parent_keys

@@ -31,7 +31,8 @@ weekly_refresh = define_asset_job(
     selection=AssetSelection.all() - AssetSelection.assets(AssetKey("ckan_ping")),
     description=(
         "Recarga bronze (ODEPA, mindicador, INE), reconstruye silver/gold con dbt build, entrena el champion "
-        "(gold.forecast), y recalcula transmisión y alertas."
+        "(gold.forecast), recalcula transmisión y alertas, exporta el snapshot de la API y publica gold en "
+        "BigQuery si GCP_PROJECT está configurado."
     ),
 )
 

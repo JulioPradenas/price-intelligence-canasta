@@ -1,4 +1,4 @@
-.PHONY: setup bq-sandbox test lint dagster dbt-seed dbt-test dbt-build forecast transmision alertas gold
+.PHONY: setup bq-sandbox test lint dagster dbt-seed dbt-test dbt-build forecast transmision alertas gold api
 
 DBT = uv run dbt $(1) --project-dir dbt/pic_dbt --profiles-dir dbt/pic_dbt
 
@@ -21,6 +21,9 @@ alertas:
 	uv run python scripts/build_alertas.py
 
 gold: dbt-build forecast transmision alertas
+
+api:
+	uv run uvicorn pic.api.main:app --reload
 
 setup:
 	uv sync

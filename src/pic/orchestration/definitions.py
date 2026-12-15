@@ -8,6 +8,7 @@ from pic.orchestration.assets.dbt import dbt_resource, pic_dbt_assets
 from pic.orchestration.assets.external import indicadores, ine_isup
 from pic.orchestration.assets.forecast import forecast_sin_drift, forecast_table
 from pic.orchestration.assets.hello import ckan_ping
+from pic.orchestration.assets.publish import publish_bq_sandbox
 from pic.orchestration.assets.transmission import transmision_completa, transmision_table
 from pic.orchestration.jobs import (
     consumidor_fresco,
@@ -17,7 +18,7 @@ from pic.orchestration.jobs import (
     weekly_refresh,
     weekly_refresh_schedule,
 )
-from pic.orchestration.resources import ExternalSourcesResource, OdepaCkanResource, WarehouseResource
+from pic.orchestration.resources import BigQueryResource, ExternalSourcesResource, OdepaCkanResource, WarehouseResource
 
 settings = load_settings()
 
@@ -34,6 +35,7 @@ defs = Definitions(
         alertas_table,
         alertas_semana_table,
         api_snapshot,
+        publish_bq_sandbox,
     ],
     asset_checks=[
         consumidor_fresco,
@@ -52,5 +54,6 @@ defs = Definitions(
         "ckan": OdepaCkanResource(),
         "sources": ExternalSourcesResource(),
         "dbt": dbt_resource(),
+        "bigquery": BigQueryResource(project=settings.gcp_project or "", location=settings.bq_location),
     },
 )

@@ -395,7 +395,8 @@ Todos los pasos de gold corren encadenados en el job `weekly_refresh` de Dagster
 09:00 (America/Santiago):
 
 ingesta bronze (ODEPA, mindicador, INE) → `dbt build` → `gold.forecast` (entrena el champion y registra
-el alias `champion` en MLflow) → `gold.transmision` → `gold.alertas` → `gold.alertas_semana`.
+el alias `champion` en MLflow) → `gold.transmision` → `gold.alertas` → `gold.alertas_semana` →
+`api.snapshot` → `publish.bq_sandbox`.
 
 Los assets nuevos (`transmision_table`, `alertas_table`, `alertas_semana_table`) leen las tablas de dbt y
 escriben las tres tablas de gold; se agregaron checks `transmision_completa` (≥ 10 pares, todos con beta
@@ -428,3 +429,26 @@ Los filtros aceptan minúsculas, sin acentos y alias (`region=RM`, `canal=feria`
 una región/canal desconocida o una combinación sin pronóstico devuelven 404. Pico de memoria medido con
 el snapshot real: **158 MB** (límite del plan: 400 MB para el free tier). El `api_snapshot/` se versiona
 en el repo para desplegar la API junto con los datos.
+
+
+## Publicación en BigQuery y CI (Fase 11, días 3-5)
+
+`pic.publish.bq_sandbox` publica seis tablas al dataset `gold` del sandbox: `forecast` (0,37 MB),
+`alertas` (0,53 MB), `alertas_semana` (0,28 MB), `fct_indice_canasta` (0,80 MB), `fct_brecha_canal`
+(5,44 MB) y `transmision` (0,01 MB); **7,43 MB en total**. Se excluye `gold.fct_precio_semanal` (28,74 MB)
+para no gastar la cuota de por vida del sandbox en la tabla de series individuales. Cada tabla se exporta
+a parquet local y se sube con un load job `WRITE_TRUNCATE`; el límite por carga es 50 MB y el asset lo
+verifica antes de subir. Después de cada carga se fija `expires = ahora + 55 días` en la tabla.
+
+El asset `publish/bq_sandbox` depende de las tablas de gold que publica y de `api.snapshot`, así que corre
+al final del `weekly_refresh`. Si `GCP_PROJECT` no está definido el asset se omite (metadata
+`status=omitido`) para que el pipeline local siga funcionando; con proyecto configurado usa las
+credenciales por defecto de Google (`gcloud auth application-default login`). La lógica se probó con un
+cliente falso de BigQuery (load jobs, `WRITE_TRUNCATE`, expiración y límite de tamaño), sin hacer una
+carga real por no tener credenciales de GCP en este entorno.
+
+Render: `render.yaml` usa el runtime Python nativo, plan free, build
+`pip install -r requirements-api.txt` (solo FastAPI, uvicorn, pandas y pyarrow) y start
+`uvicorn pic.api.main:app --app-dir src --host 0.0.0.0 --port $PORT`, con `/health` como health check.
+Queda pendiente conectar el repositorio en Render para obtener la URL pública. El CI suma
+`dbt parse --project-dir dbt/pic_dbt --profiles-dir dbt/pic_dbt` después de ruff y pytest.
