@@ -5,6 +5,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import duckdb
 import openpyxl
 import pytest
+import requests
 from dagster import materialize
 
 from pic.ingest.bronze import replace_table
@@ -148,3 +149,86 @@ def test_assets_load_bronze_and_rematerializing_does_not_duplicate(server, tmp_p
         assert con.execute("SELECT count(*) FROM bronze.ine_isup_regiones").fetchone()[0] == 2
     finally:
         con.close()
+
+
+class _FlakySession:
+    def __init__(self, failures):
+        self.failures = failures
+        self.calls = 0
+
+    def get(self, url, timeout=None):
+        self.calls += 1
+        if self.calls <= self.failures:
+            raise requests.ConnectionError("reset by peer")
+
+        class Response:
+            ok = True
+            status_code = 200
+
+            def json(self):
+                return {"codigo": "dolar", "serie": [{"fecha": "2025-03-01T03:00:00.000Z", "valor": 1.5}]}
+
+        return Response()
+
+
+def test_fetch_year_retries_transient_connection_errors():
+    session = _FlakySession(failures=2)
+
+    rows = fetch_year("dolar", 2025, session=session, backoff_seconds=0)
+
+    assert session.calls == 3
+    assert rows == [{"codigo": "dolar", "fecha": "2025-03-01", "valor": "1.5"}]
+
+
+def test_fetch_year_gives_up_after_the_last_attempt():
+    session = _FlakySession(failures=10)
+
+    with pytest.raises(MindicadorError, match="3 intentos"):
+        fetch_year("dolar", 2025, session=session, backoff_seconds=0)
+
+    assert session.calls == 3
+
+
+def test_indicadores_reuses_existing_data_when_source_fails(server, tmp_path, monkeypatch):
+    from pic.orchestration.assets import external as external_assets
+
+    db = tmp_path / "wh.duckdb"
+    resources = {
+        "sources": ExternalSourcesResource(
+            mindicador_base_url=f"{server}/api", ine_isup_page=f"{server}/pagina", raw_dir=str(tmp_path / "raw")
+        ),
+        "warehouse": WarehouseResource(path=str(db)),
+    }
+    assert materialize([indicadores], partition_key="2026", resources=resources).success
+
+    def fail(*args, **kwargs):
+        raise MindicadorError("sin conexión")
+
+    monkeypatch.setattr(external_assets, "write_year_csv", fail)
+    result = materialize([indicadores], partition_key="2026", resources=resources)
+
+    assert result.success
+    metadata = result.get_asset_materialization_events()[0].materialization.metadata
+    assert metadata["status"].value == "sin_actualizar"
+    assert "sin conexión" in metadata["motivo"].value
+    con = duckdb.connect(str(db), read_only=True)
+    try:
+        assert con.execute("SELECT count(*) FROM bronze.indicadores WHERE _source_year = 2026").fetchone()[0] == 2
+    finally:
+        con.close()
+
+
+def test_indicadores_fails_when_source_fails_without_existing_data(tmp_path, monkeypatch):
+    from pic.orchestration.assets import external as external_assets
+
+    def fail(*args, **kwargs):
+        raise MindicadorError("sin conexión")
+
+    monkeypatch.setattr(external_assets, "write_year_csv", fail)
+    resources = {
+        "sources": ExternalSourcesResource(mindicador_base_url="http://127.0.0.1:1/api", raw_dir=str(tmp_path / "raw")),
+        "warehouse": WarehouseResource(path=str(tmp_path / "wh.duckdb")),
+    }
+    result = materialize([indicadores], partition_key="2026", resources=resources, raise_on_error=False)
+
+    assert not result.success

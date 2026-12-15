@@ -1,10 +1,11 @@
 from pathlib import Path
 
+import duckdb
 from dagster import AssetExecutionContext, MaterializeResult, asset
 
 from pic.ingest.bronze import INDICADORES_TABLE, INE_ISUP_REGIONES_TABLE, INE_ISUP_TABLE, load_year, replace_table
 from pic.ingest.ine import download_tabulado, parse_tabulado
-from pic.ingest.mindicador import INDICATORS, write_year_csv
+from pic.ingest.mindicador import INDICATORS, MindicadorError, write_year_csv
 from pic.orchestration.assets.bronze import _SINGLE_RUN, odepa_years
 from pic.orchestration.resources import ExternalSourcesResource, WarehouseResource
 
@@ -19,11 +20,29 @@ from pic.orchestration.resources import ExternalSourcesResource, WarehouseResour
 def indicadores(context: AssetExecutionContext, sources: ExternalSourcesResource, warehouse: WarehouseResource) -> MaterializeResult:
     rows_by_year: dict[str, int] = {}
     last_date: dict[str, str] = {}
+    status = "ok"
+    motivo = "ninguno"
     con = warehouse.connect()
     try:
         for partition in context.partition_keys:
-            csv_path = write_year_csv(int(partition), Path(sources.raw_dir) / "mindicador", base_url=sources.mindicador_base_url)
-            rows_by_year[partition] = load_year(con, csv_path, int(partition), table=INDICADORES_TABLE)
+            try:
+                csv_path = write_year_csv(int(partition), Path(sources.raw_dir) / "mindicador", base_url=sources.mindicador_base_url)
+            except MindicadorError as error:
+                # mindicador.cl es una fuente gratuita e intermitente. Si ya hay datos del año, seguimos con ellos
+                # y lo dejamos visible en el log y en la metadata en lugar de tumbar todo el job semanal.
+                try:
+                    existing = con.execute(
+                        f"SELECT count(*) FROM {INDICADORES_TABLE} WHERE _source_year = ?", [int(partition)]
+                    ).fetchone()[0]
+                except duckdb.CatalogException:
+                    existing = 0
+                if not existing:
+                    raise
+                status = "sin_actualizar"
+                motivo = str(error)
+                context.log.warning(f"mindicador no disponible para {partition}: {error}; se reutilizan {existing} filas existentes")
+            else:
+                rows_by_year[partition] = load_year(con, csv_path, int(partition), table=INDICADORES_TABLE)
         for code, date in con.execute(f"SELECT codigo, max(fecha) FROM {INDICADORES_TABLE} GROUP BY 1").fetchall():
             last_date[code] = date
     finally:
@@ -31,7 +50,15 @@ def indicadores(context: AssetExecutionContext, sources: ExternalSourcesResource
     missing = [code for code in INDICATORS if code not in last_date]
     if missing:
         context.log.warning(f"Sin datos para {missing} en las particiones cargadas")
-    return MaterializeResult(metadata={"table": INDICADORES_TABLE, "rows_by_year": rows_by_year, "last_date_by_indicator": last_date})
+    return MaterializeResult(
+        metadata={
+            "table": INDICADORES_TABLE,
+            "rows_by_year": rows_by_year,
+            "last_date_by_indicator": last_date,
+            "status": status,
+            "motivo": motivo,
+        }
+    )
 
 
 @asset(

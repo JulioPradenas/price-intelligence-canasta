@@ -1,4 +1,5 @@
 import csv
+import time
 from pathlib import Path
 
 import requests
@@ -6,6 +7,10 @@ import requests
 MINDICADOR_BASE = "https://mindicador.cl/api"
 INDICATORS = ("dolar", "uf", "ipc")
 COLUMNS = ("codigo", "fecha", "valor")
+DEFAULT_ATTEMPTS = 3
+DEFAULT_BACKOFF_SECONDS = 1.0
+DEFAULT_TIMEOUT_SECONDS = 20
+RETRYABLE_STATUS = {429, 502, 503, 504}
 
 
 class MindicadorError(RuntimeError):
@@ -17,12 +22,28 @@ def fetch_year(
     year: int,
     base_url: str = MINDICADOR_BASE,
     session: requests.Session | None = None,
-    timeout: int = 60,
+    timeout: int = DEFAULT_TIMEOUT_SECONDS,
+    attempts: int = DEFAULT_ATTEMPTS,
+    backoff_seconds: float = DEFAULT_BACKOFF_SECONDS,
 ) -> list[dict[str, str]]:
     http = session or requests
-    response = http.get(f"{base_url}/{indicator}/{year}", timeout=timeout)
-    if not response.ok:
+    response = None
+    for attempt in range(1, attempts + 1):
+        try:
+            response = http.get(f"{base_url}/{indicator}/{year}", timeout=timeout)
+        except requests.RequestException as error:
+            if attempt < attempts:
+                time.sleep(backoff_seconds * attempt)
+                continue
+            raise MindicadorError(f"No se pudo consultar {indicator}/{year} tras {attempts} intentos: {error}") from error
+        if response.ok:
+            break
+        if response.status_code in RETRYABLE_STATUS and attempt < attempts:
+            time.sleep(backoff_seconds * attempt)
+            continue
         raise MindicadorError(f"HTTP {response.status_code} en {indicator}/{year}")
+    if response is None or not response.ok:
+        raise MindicadorError(f"No se pudo consultar {indicator}/{year}")
     payload = response.json()
     if "serie" not in payload:
         raise MindicadorError(f"Respuesta sin 'serie' para {indicator}/{year}: {str(payload)[:200]}")

@@ -80,7 +80,7 @@ def panel_gold_fresco(warehouse: WarehouseResource) -> AssetCheckResult:
     return _freshness("gold.fct_precio_semanal", latest, date.today())
 
 @asset_check(
-    asset=AssetKey(["gold", "fct_precio_semanal"]),
+    asset=AssetKey(["gold", "forecast"]),
     description="El corte de gold.forecast coincide con la última semana del panel; avisa si el pronóstico quedó atrás del precio.",
 )
 def forecast_al_dia(warehouse: WarehouseResource) -> AssetCheckResult:

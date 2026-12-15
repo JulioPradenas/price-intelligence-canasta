@@ -1,7 +1,7 @@
 from datetime import date, datetime
 
 import duckdb
-from dagster import AssetKey, build_schedule_context
+from dagster import AssetCheckKey, AssetKey, build_schedule_context
 
 from pic.orchestration.jobs import _freshness, forecast_al_dia, weekly_refresh_schedule, years_to_refresh
 from pic.orchestration.resources import WarehouseResource
@@ -205,3 +205,9 @@ def test_publish_depends_on_gold_tables_and_the_snapshot():
     assert AssetKey(["gold", "forecast"]) in publish.parent_keys
     assert AssetKey(["gold", "fct_brecha_canal"]) in publish.parent_keys
     assert AssetKey(["api", "snapshot"]) in publish.parent_keys
+
+
+def test_forecast_al_dia_is_checked_after_the_forecast_asset():
+    from pic.orchestration.jobs import forecast_al_dia
+
+    assert AssetCheckKey(asset_key=AssetKey(["gold", "forecast"]), name="forecast_al_dia") in forecast_al_dia.asset_and_check_keys
