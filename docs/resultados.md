@@ -236,3 +236,22 @@ TimesFM gana a LightGBM en el 52 % de las series y a AutoARIMA en el 40,5 %. Mej
 `scripts/publish_forecast.py` ajusta el champion con todo el histórico, registra el Booster en MLflow (`precio_canasta`, alias `champion`) y escribe `gold.forecast` con p10/p50/p90 a 8 semanas. Anchos: cuantiles conformal del backtest por horizonte. Corte 2026-11-23: 12.912 filas (1.614 series × 8). Asset Dagster `gold/forecast` carga el parquet; queda fuera de `weekly_refresh`.
 
 Drift (`pic.forecasting.drift`, check `forecast_sin_drift`): PSI de la primera diferencia del log precio entre la ventana reciente de 12 semanas y la adyacente anterior, umbral 0,25; MASE del último origen vs backtest, umbral 1,25×. Con el panel actual: PSI(dy) = 0,009, MASE rodante 1,828 contra 1,642 del backtest → check en verde. No se usa PSI sobre niveles de precio o dólar: la inflación y el FX lo disparan siempre.
+
+## Transmisión mayorista → retail (Fase 9, días 1 a 3)
+
+`pic.transmission.pairs` arma los pares semanales. Un par es producto × unidad base × canal (`Supermercado` o `Feria libre`) en la Región Metropolitana, con precio mayorista y retail en la misma semana. Solo entran series elegibles del panel gold con calidad `Primera` (o sin calidad declarada) y variedades resumidas por la mediana; el cruce mayorista es el de confianza alta y media del ADR 002.
+
+| Medida | Valor |
+|---|---|
+| Pares | 25 (12 supermercado, 13 feria libre) |
+| Semanas por par | 645, del 2014-07-21 al 2026-11-23 |
+| Semanas imputadas | 276 de 16.125 (1,7 %) |
+| Mínimo del plan | 10 pares con ≥ 3 años |
+
+Día 2 (`pic.transmission.unit_root`): ADF con constante y KPSS con nivel, ambos sobre log precio. Los niveles salen I(1) en los 50 casos (25 pares × 2 canales) y las primeras diferencias I(0) en los 50. El spread `log_retail - log_mayor` sale I(0) en 11 pares y I(1) en 14.
+
+Día 3 (`pic.transmission.cointegration`): Engle-Granger rechaza la no cointegración en 16 de 25 pares (p < 0,05) y Johansen en los 25. Los 16 que pasan ambas pruebas son los que entran al ECM del día 4.
+
+**Advertencia sobre la lectura de Johansen.** Que rechace en el 100 % de los pares y que en 19 de 25 el rango estimado sea 2 (es decir, "ambas series estacionarias") no es evidencia de una cointegración más fuerte, sino de que la lectura clásica I(1)+cointegración no describe bien estos datos. El ratio de varianza (desvío del nivel sobre el de su primera diferencia) lo muestra: con 645 semanas un paseo aleatorio puro daría cerca de √(645/3) ≈ 14,7, y los niveles observados dan mediana 3,2 (rango 1,9 a 9,6). El spread da mediana 1,57. Las series son muy persistentes pero **revierten a la media**, así que el spread revierte en buena medida por construcción y la cointegración no aporta como discriminador entre pares.
+
+Consecuencia para el día 4: el ECM se estima igual, porque mide velocidad y asimetría de ajuste, no solo la existencia de un vector. Pero la vida media que salga del ECT se reporta como la de un ajuste ya conocido, y los pares se comparan entre sí por asimetría, no por "ser o no cointegrados".
