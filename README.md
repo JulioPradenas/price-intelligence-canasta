@@ -38,6 +38,24 @@ make alertas        # gold.alertas y gold.alertas_semana
 make gold           # dbt-build + forecast + transmision + alertas
 ```
 
+## API
+
+La API sirve el snapshot `api_snapshot/*.parquet` (lo escribe el asset `api/snapshot`). No consulta el
+warehouse ni carga modelos:
+
+```bash
+uv run uvicorn pic.api.main:app --reload
+
+curl "http://127.0.0.1:8000/health"
+curl "http://127.0.0.1:8000/forecast?producto=tomate&region=RM&canal=supermercado"
+curl "http://127.0.0.1:8000/alertas?semana=2026-11-23"
+curl "http://127.0.0.1:8000/canasta?ambito=rm"
+```
+
+Endpoints: `/health`, `/forecast`, `/alertas` (última semana por defecto), `/canasta`
+(`ambito=rm|nacional`). Los filtros de producto, región y canal aceptan minúsculas, sin acentos y alias
+(`region=RM`, `canal=feria`).
+
 ## Estado
 
 | Fase | Semana | Estado |

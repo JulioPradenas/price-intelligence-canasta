@@ -40,6 +40,7 @@ def test_weekly_job_covers_the_whole_gold_chain_and_leaves_out_the_ping():
         AssetKey(["gold", "transmision"]),
         AssetKey(["gold", "alertas"]),
         AssetKey(["gold", "alertas_semana"]),
+        AssetKey(["api", "snapshot"]),
     } <= keys
 
 
@@ -171,3 +172,24 @@ def test_alertas_coherentes_fails_when_top_exceeds_twenty(tmp_path):
     con.close()
 
     assert not alertas_coherentes(warehouse).passed
+
+
+def test_api_snapshot_check_fails_without_files(tmp_path, monkeypatch):
+    from pic.orchestration.assets import api as api_assets
+
+    monkeypatch.setattr(api_assets, "DEFAULT_SNAPSHOT_DIR", tmp_path)
+    result = api_assets.api_snapshot_bajo_limite.node_def.compute_fn.decorated_fn()
+
+    assert not result.passed
+    assert "faltan" in result.metadata
+
+
+def test_api_snapshot_check_passes_with_the_three_files(tmp_path, monkeypatch):
+    from pic.orchestration.assets import api as api_assets
+
+    for name in ("forecast", "alertas_semana", "canasta"):
+        (tmp_path / f"{name}.parquet").write_bytes(b"x" * 10)
+    monkeypatch.setattr(api_assets, "DEFAULT_SNAPSHOT_DIR", tmp_path)
+    result = api_assets.api_snapshot_bajo_limite.node_def.compute_fn.decorated_fn()
+
+    assert result.passed

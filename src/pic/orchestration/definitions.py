@@ -2,6 +2,7 @@ from dagster import Definitions
 
 from pic.config import load_settings
 from pic.orchestration.assets.alerts import alertas_coherentes, alertas_semana_table, alertas_table
+from pic.orchestration.assets.api import api_snapshot, api_snapshot_bajo_limite
 from pic.orchestration.assets.bronze import odepa_consumidor, odepa_mayorista
 from pic.orchestration.assets.dbt import dbt_resource, pic_dbt_assets
 from pic.orchestration.assets.external import indicadores, ine_isup
@@ -32,6 +33,7 @@ defs = Definitions(
         transmision_table,
         alertas_table,
         alertas_semana_table,
+        api_snapshot,
     ],
     asset_checks=[
         consumidor_fresco,
@@ -41,6 +43,7 @@ defs = Definitions(
         forecast_sin_drift,
         transmision_completa,
         alertas_coherentes,
+        api_snapshot_bajo_limite,
     ],
     jobs=[weekly_refresh],
     schedules=[weekly_refresh_schedule],
