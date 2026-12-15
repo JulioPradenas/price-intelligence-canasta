@@ -28,6 +28,10 @@ y registra el alias `champion` en MLflow) → `gold.transmision` → `gold.alert
 → `api.snapshot` → `publish.bq_sandbox`. Encima corren los checks de frescura, drift (PSI + MASE rodante),
 transmisión completa, coherencia de alertas y tamaño del snapshot.
 
+Última corrida completa: **15-dic-2026** (partición 2026, ~7,5 min). El panel quedó en la semana
+**2026-12-07**. `mindicador.cl` no respondió; el asset de indicadores reutilizó las 573 filas existentes
+(dólar al 2026-11-30); impacta solo el horizonte h=8. El job terminó igual. Detalle en `docs/resultados.md`.
+
 Los pasos también se pueden correr a mano:
 
 ```bash
@@ -44,8 +48,9 @@ El asset `publish/bq_sandbox` publica seis tablas chicas de gold en el dataset `
 BigQuery: `forecast`, `alertas`, `alertas_semana`, `fct_indice_canasta`, `fct_brecha_canal` y
 `transmision`. Cada tabla se exporta a parquet y se sube con un load job `WRITE_TRUNCATE`; después se le
 fija una expiración de 55 días (el sandbox corta a los 60). La carga total ronda 7,4 MB; se excluye
-`gold.fct_precio_semanal` (28,7 MB) para cuidar la cuota gratuita de 10 GiB. La primera carga real se hizo
-el 15-dic-2026 contra `canasta-516112.gold`: 6 tablas, 318.400 filas y expiración al 8-feb-2027.
+`gold.fct_precio_semanal` (28,7 MB) para cuidar la cuota gratuita de 10 GiB. La última publicación
+(15-dic-2026, dentro de la corrida completa) dejó 6 tablas, 319.486 filas, 7,44 MB y expiración al
+8-feb-2027.
 
 Sin `GCP_PROJECT` el asset se omite y el job local sigue en verde. Para publicar:
 
@@ -66,7 +71,7 @@ make api            # uvicorn pic.api.main:app --reload
 
 curl "http://127.0.0.1:8000/health"
 curl "http://127.0.0.1:8000/forecast?producto=tomate&region=RM&canal=supermercado"
-curl "http://127.0.0.1:8000/alertas?semana=2026-11-23"
+curl "http://127.0.0.1:8000/alertas?semana=2026-12-07"
 curl "http://127.0.0.1:8000/canasta?ambito=rm"
 ```
 
@@ -94,4 +99,6 @@ viaja con el repo.
 | 8. Reconciliación, TimesFM, registro y drift | S8 | completa (índice estable reconciliado con MinT-shrink; TimesFM 2.5 descartado en 200 KVI, MASE 1,450 vs 1,418 del champion; `gold.forecast` con p10/p50/p90 y alias MLflow `champion`; check de drift PSI(dy) + MASE rodante) |
 | 9. Transmisión mayorista → retail | S9 | completa (25 pares RM × 645 semanas; ADF/KPSS, Engle-Granger rechaza 16/25; ECM asimétrico con HAC: 22/25 corrigen ambos tramos, 2 cohetes y plumas, vida media mediana 8,0 semanas; NARDL con multiplicadores dinámicos; `gold.transmision`, `notebooks/03_transmision.ipynb`) |
 | 10. Alertas con control de falsas alarmas | S10 | completa (p-values conformales con calibración pooled y BH q=0,10 por semana: 44.346 → 170 alertas de anomalía; tres tipos en `gold.alertas` y top-20 en `gold.alertas_semana`; `notebooks/04_alertas_retro.ipynb`) |
-| 11. API, publicación y producción | S11 | días 1-3 y 5 completos: snapshot de 1,76 MB, API pública en Render verificada, asset `publish/bq_sandbox` con load jobs `WRITE_TRUNCATE` y expiración de 55 días, CI con `dbt parse`; día 4: publicación real de 6 tablas verificada en BigQuery, falta la primera corrida completa del schedule (lunes 09:00 o manual) |
+| 11. API, publicación y producción | S11 | días 1-5 implementados y verificados: snapshot de 1,77 MB, API pública en Render, asset `publish/bq_sandbox` con load jobs `WRITE_TRUNCATE`, CI con `dbt parse`, y corrida completa del job `weekly_refresh` (partición 2026) exitosa el 15-dic-2026 con panel al 2026-12-07; falta el primer disparo automático del schedule |
+
+Los recuentos de las fases 9 y 10 en la tabla corresponden a la evaluación inicial (corte 2026-11-23); con el refresco del 15-dic-2026 la tabla viva de transmisión tiene 26 pares (23 corrigen ambos tramos, 2 asimétricos) y `gold.alertas` tiene 168 anomalías de precio. La corrida completa se detalla en `docs/resultados.md`.

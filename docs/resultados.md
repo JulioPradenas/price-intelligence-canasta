@@ -1,6 +1,6 @@
 # Resultados
 
-Cifras reproducibles con `make dbt-build` sobre el warehouse local (corte: semana del 2026-11-23).
+Cifras reproducibles con `make dbt-build` sobre el warehouse local. El corte vivo tras la corrida completa del 15-dic-2026 es la semana del **2026-12-07**. Las métricas de backtesting y las evaluaciones retrospectivas de las fases 6 a 10 se calcularon con el corte 2026-11-23 y no se recalcularon en el refresco semanal; los recuentos vivos están en la sección "Corrida completa del weekly_refresh".
 
 ## Panel de modelamiento (Fase 5, día 1)
 
@@ -8,16 +8,16 @@ Cifras reproducibles con `make dbt-build` sobre el warehouse local (corte: seman
 
 | Medida | Valor |
 |---|---|
-| Filas | 1.342.388 |
-| Series totales en la ventana | 6.720 |
-| **Series elegibles** (`es_elegible`) | **1.614** (892.369 filas) |
+| Filas | 1.347.097 |
+| Series totales en la ventana | 6.723 |
+| **Series elegibles** (`es_elegible`) | **1.614** (895.442 filas) |
 | Criterio | al menos 156 semanas observadas y menos de 10 % de huecos en las últimas 156 semanas |
-| Regiones y productos base de las elegibles | 9 regiones, 111 productos base |
+| Regiones y productos base de las elegibles | 9 regiones, 112 productos base |
 
-Series elegibles por tipo de punto: Supermercado 758, Feria libre 348, Carnicería 287, Supermercado en Línea 80, Mercado Minorista 66, Panadería 43, Mercado Mayorista 32.
+Series elegibles por tipo de punto: Supermercado 761, Feria libre 345, Carnicería 287, Supermercado en Línea 80, Mercado Minorista 66, Panadería 43, Mercado Mayorista 32.
 
-Series elegibles por grupo: Carne bovina 410, Hortalizas 406, Abarrotes y otros 231, Carne de Cerdo - Ave - Cordero 170, Lácteos - Huevos - Margarinas 157, Frutas 152, Pan 88.
-Las frutas son las más afectadas por el criterio: 152 de 3.268 series (la fruta es estacional y tiene huecos largos).
+Series elegibles por grupo: Carne bovina 409, Hortalizas 404, Abarrotes y otros 231, Carne de Cerdo - Ave - Cordero 170, Lácteos - Huevos - Margarinas 157, Frutas 155, Pan 88.
+Las frutas son las más afectadas por el criterio: 155 de 3.268 series (la fruta es estacional y tiene huecos largos).
 
 Por unidad base: 1.237 en kg, 337 en unidades y 40 en litros.
 
@@ -233,11 +233,13 @@ TimesFM gana a LightGBM en el 52 % de las series y a AutoARIMA en el 40,5 %. Mej
 
 ## Pronóstico productivo y drift (Fase 8, días 4 y 5)
 
-`scripts/publish_forecast.py` ajusta el champion con todo el histórico, registra el Booster en MLflow (`precio_canasta`, alias `champion`) y escribe `gold.forecast` con p10/p50/p90 a 8 semanas. Anchos: cuantiles conformal del backtest por horizonte. Corte 2026-11-23: 12.912 filas (1.614 series × 8). Asset Dagster `gold/forecast` carga el parquet; queda fuera de `weekly_refresh`.
+`scripts/publish_forecast.py` ajusta el champion con todo el histórico, registra el Booster en MLflow (`precio_canasta`, alias `champion`) y escribe `gold.forecast` con p10/p50/p90 a 8 semanas. Anchos: cuantiles conformal del backtest por horizonte. Corte 2026-12-07: 12.912 filas (1.614 series × 8). El asset Dagster `gold/forecast` entrena el champion dentro de `weekly_refresh` (ya no carga un parquet).
 
-Drift (`pic.forecasting.drift`, check `forecast_sin_drift`): PSI de la primera diferencia del log precio entre la ventana reciente de 12 semanas y la adyacente anterior, umbral 0,25; MASE del último origen vs backtest, umbral 1,25×. Con el panel actual: PSI(dy) = 0,009, MASE rodante 1,828 contra 1,642 del backtest → check en verde. No se usa PSI sobre niveles de precio o dólar: la inflación y el FX lo disparan siempre.
+Drift (`pic.forecasting.drift`, check `forecast_sin_drift`): PSI de la primera diferencia del log precio entre la ventana reciente de 12 semanas y la adyacente anterior, umbral 0,25; MASE del último origen vs backtest, umbral 1,25×. Con el panel actual: PSI(dy) = 0,013, MASE rodante 1,829 contra 1,642 del backtest → check en verde. No se usa PSI sobre niveles de precio o dólar: la inflación y el FX lo disparan siempre.
 
 ## Transmisión mayorista → retail (Fase 9, días 1 a 3)
+
+> Evaluación al corte 2026-11-23. Con el refresco del 15-dic-2026, `gold.transmision` tiene 26 pares (23 corrigen ambos tramos, 2 asimétricos); ver "Corrida completa del weekly_refresh".
 
 `pic.transmission.pairs` arma los pares semanales. Un par es producto × unidad base × canal (`Supermercado` o `Feria libre`) en la Región Metropolitana, con precio mayorista y retail en la misma semana. Solo entran series elegibles del panel gold con calidad `Primera` (o sin calidad declarada) y variedades resumidas por la mediana; el cruce mayorista es el de confianza alta y media del ADR 002.
 
@@ -340,6 +342,8 @@ contra esa simulación independiente.
 
 ## Alertas con control de falsas alarmas (Fase 10)
 
+> La evaluación de esta sección (p-values, FDR y retrospectiva) es al corte 2026-11-23. Con el refresco del 15-dic-2026, `gold.alertas` tiene 168 anomalías de precio y `gold.alertas_semana` 12.160 filas en 623 semanas; ver "Corrida completa del weekly_refresh".
+
 `pic.alerts.conformal` computa un p-value conformal por serie y semana, comparando la perturbación
 estandarizada contra la pooled de las 52 semanas anteriores. La perturbación es el Δlog del precio
 descontada la mediana de su semana ISO, para que las alzas estacionales predecibles no alerten. La
@@ -403,7 +407,7 @@ escriben las tres tablas de gold; se agregaron checks `transmision_completa` (�
 de largo plazo) y `alertas_coherentes` (tres tipos y ≤ 20 filas por semana). `gold.forecast` pasó de ser
 un cargador de parquet a entrenar el champion dentro del job: la lógica compartida vive en
 `pic.forecasting.publish`, `pic.transmission.production` y `pic.alerts.production`, y los scripts
-(`make forecast`, `make transmision`, `make alertas`, `make gold`) las llaman. El fit toma ~24 s, así
+(`make forecast`, `make transmision`, `make alertas`, `make gold`) las llaman. El fit toma ~26 s, así
 que es viable semanalmente.
 
 Los pasos manuales quedan en el Makefile (`make gold` = dbt-build + forecast + transmision + alertas).
@@ -412,7 +416,7 @@ Los pasos manuales quedan en el Makefile (`make gold` = dbt-build + forecast + t
 
 `pic.publish.snapshot` exporta tres parquet a `api_snapshot/`: `forecast.parquet` (gold.forecast unido a la
 metadata de serie: región, canal, producto base, variedad, calidad y unidad), `alertas_semana.parquet` y
-`canasta.parquet`. El snapshot pesa **1,76 MB** (límite del plan: 50 MB): forecast 0,50 MB, alertas 0,33 MB,
+`canasta.parquet`. El snapshot pesa **1,77 MB** (límite del plan: 50 MB): forecast 0,49 MB, alertas 0,33 MB,
 canasta 0,94 MB. El asset `api/snapshot` lo escribe con deps sobre las tres tablas de gold y entra al
 `weekly_refresh`; el check `api_snapshot_bajo_limite` verifica que estén los tres archivos y el tamaño.
 
@@ -435,7 +439,7 @@ en el repo para desplegar la API junto con los datos.
 
 `pic.publish.bq_sandbox` publica seis tablas al dataset `gold` del sandbox: `forecast` (0,37 MB),
 `alertas` (0,53 MB), `alertas_semana` (0,28 MB), `fct_indice_canasta` (0,80 MB), `fct_brecha_canal`
-(5,44 MB) y `transmision` (0,01 MB); **7,43 MB en total**. Se excluye `gold.fct_precio_semanal` (28,74 MB)
+(5,45 MB) y `transmision` (0,01 MB); **7,44 MB en total**. Se excluye `gold.fct_precio_semanal` (28,7 MB)
 para no gastar la cuota de por vida del sandbox en la tabla de series individuales. Cada tabla se exporta
 a parquet local y se sube con un load job `WRITE_TRUNCATE`; el límite por carga es 50 MB y el asset lo
 verifica antes de subir. Después de cada carga se fija `expires = ahora + 55 días` en la tabla.
@@ -444,17 +448,46 @@ El asset `publish/bq_sandbox` depende de las tablas de gold que publica y de `ap
 al final del `weekly_refresh`. Si `GCP_PROJECT` no está definido el asset se omite (metadata
 `status=omitido`) para que el pipeline local siga funcionando; con proyecto configurado usa las
 credenciales por defecto de Google (`gcloud auth application-default login`). La lógica se probó con un
-cliente falso de BigQuery (load jobs, `WRITE_TRUNCATE`, expiración y límite de tamaño) y además se
-materializó el asset contra el sandbox real el 15-dic-2026: **6 tablas, 318.400 filas y 7.424.697 bytes
-de parquet** (7,42 MB). Los conteos en BigQuery coinciden con DuckDB y las seis tablas quedaron con
-expiración al **8-feb-2027** (55 días). No se ejecutó todavía el `weekly_refresh` completo; la publicación
-se materializó sola, así que falta ver la primera corrida programada o manual del circuito entero.
+cliente falso de BigQuery (load jobs, `WRITE_TRUNCATE`, expiración y límite de tamaño) y luego contra el
+sandbox real. La última publicación, dentro de la corrida completa del 15-dic-2026, dejó **6 tablas,
+319.486 filas y 7.438.276 bytes de parquet** (7,44 MB), con expiración al **8-feb-2027** (55 días) y
+conteos en BigQuery iguales a DuckDB.
 
 Render: `render.yaml` usa el runtime Python nativo, plan free, build
 `pip install -r requirements-api.txt` (solo FastAPI, uvicorn, pandas y pyarrow) y start
 `uvicorn pic.api.main:app --app-dir src --host 0.0.0.0 --port $PORT`, con `/health` como health check.
 El servicio quedó desplegado en <https://price-intelligence-canasta-api.onrender.com> y verificado el
-15-dic-2026 con el servicio despierto: `/health` 200 (12.912 pronósticos, 12.111 alertas semanales,
-37.182 filas de canasta), `/forecast?producto=tomate&region=RM&canal=supermercado` 200 con 2 series,
-producto inexistente 404, `/alertas` top-20 y `/canasta?ambito=rm` con 31 productos. El CI suma
+15-dic-2026 con el servicio despierto. Tras el redeploy del snapshot del corte 2026-12-07: `/health` 200
+(12.912 pronósticos, 12.160 alertas semanales, 37.306 filas de canasta),
+`/forecast?producto=tomate&region=RM&canal=supermercado` 200 con 2 series, producto inexistente 404,
+`/alertas` top-20 y `/canasta?ambito=rm` con 31 productos. El CI suma
 `dbt parse --project-dir dbt/pic_dbt --profiles-dir dbt/pic_dbt` después de ruff y pytest.
+
+## Corrida completa del weekly_refresh (15-dic-2026)
+
+Ejecuté el job `weekly_refresh` completo con la partición 2026 (el mismo recorrido del schedule) en
+450 s. Resultado: éxito. El panel quedó en la semana **2026-12-07** (646 semanas) y el corte del
+pronóstico pasó de 2026-11-23 a 2026-12-07.
+
+- **Bronze:** ODEPA consumidor 310.489 filas para 2026 (máx. 2026-12-07), mayorista 179.158
+  (máx. 2026-12-11), ISUP 104 series (octubre 2026).
+- **Indicadores:** `mindicador.cl` no respondió (timeout en 3 intentos de 20 s). El asset reutilizó las
+  573 filas existentes del año 2026 (dólar hasta 2026-11-30, UF hasta 2026-12-09) y lo dejó en metadata
+  `status=sin_actualizar`. Por eso el horizonte h=8 (1.614 series) no tiene el rezago de dólar
+  observado para la semana 2026-12-07 y mlforecast emitió un warning; el resto del circuito siguió.
+- **dbt build:** 80 nodos, 78 PASS, 2 WARN (huecos y saltos de series), 0 ERROR.
+- **gold:** panel 1.347.097 filas (1.614 series elegibles); forecast 12.912 filas / 1.614 series / corte
+  2026-12-07; alertas 23.498 (168 anomalías, 21.376 brecha, 1.954 desvío ECM; 623 semanas);
+  alertas_semana 12.160 filas (623 semanas, máximo 20); transmisión 26 pares (23 corrigen ambos tramos,
+  2 asimétricos); índice de canasta 37.306 filas (última semana 2026-12-07; nacional 114,16, RM 112,45).
+- **Snapshot:** 1.768.201 bytes (1,77 MB): forecast 0,49 MB, alertas 0,33 MB, canasta 0,94 MB.
+- **BigQuery:** 6 tablas, 319.486 filas, 7.438.276 bytes; expiración 8-feb-2027. Conteos BQ = DuckDB.
+- **Checks:** `forecast_sin_drift`, `transmision_completa`, `alertas_coherentes`,
+  `api_snapshot_bajo_limite` y los de frescura pasaron. `forecast_al_dia` había quedado colgado de
+  `gold.fct_precio_semanal` y corría antes de regenerar el forecast; lo moví a `gold.forecast` y ahora
+  pasa (panel y cutoff 2026-12-07).
+- **CI:** verde con `dbt parse`. El push del snapshot nuevo dispara el redeploy de Render.
+
+Advertencia: la corrida fue manual, no la primera ejecución automática del schedule (lunes 09:00).
+`mindicador.cl` sigue siendo una dependencia frágil; el fallback evita tumbar el job, pero si la fuente
+sigue caída el dólar queda cada vez más rezagado.
