@@ -337,3 +337,54 @@ Un bug que vale la pena registrar: la primera versión del multiplicador dividí
 (1 − Σφ) e ignoraba θ, lo que daba 0,21 donde correspondía 0,83. La derivación ECM→ARDL y una
 simulación del escalón con los coeficientes estimados lo detectaron; hoy el test compara la recursión
 contra esa simulación independiente.
+
+## Alertas con control de falsas alarmas (Fase 10)
+
+`pic.alerts.conformal` computa un p-value conformal por serie y semana, comparando la perturbación
+estandarizada contra la pooled de las 52 semanas anteriores. La perturbación es el Δlog del precio
+descontada la mediana de su semana ISO, para que las alzas estacionales predecibles no alerten. La
+escala es la mediana móvil de |Δlog| por serie, con piso de 0,002 (0,2 % semanal): 21 series tienen más
+de la mitad de sus semanas sin cambio y sin piso el denominador colapsaba a cero (el desvío llegaba a
+3860).
+
+**El p-value por serie no alcanza para un test de multiplicidad sobre 1.614 series.** Con ventana de 104
+semanas el p-value más chico posible es 1/105 = 0,0095, mientras que Benjamini-Hochberg a q = 0,10 exige
+que el menor p-value sea ≤ 0,10/1614 = 6,2e-5, 150 veces menor. Por eso la calibración es pooled: la
+misma semana reúne las perturbaciones de todas las series, con resolución ~1e-5. Bajo H0 simulada los
+p-values son uniformes (test KS p > 0,05).
+
+El control por Benjamini-Hochberg a q = 0,10 **por semana** (no sobre todo el histórico, porque la
+pregunta operativa es "¿qué es anómalo esta semana?") reduce las alertas de anomalía:
+
+| | Alertas | Por semana |
+|---|---|---|
+| Sin FDR (p < 0,05) | 44.346 | 68,9 |
+| Con FDR (BH, q = 0,10) | 170 | 0,26 |
+
+Semanas con al menos una alerta: 69 de 644. El umbral efectivo de BH varía por semana (0,0002 a 0,0009),
+porque depende de cuánta señal haya; la tabla semanal lo reporta junto al conteo.
+
+`gold.alertas` junta los tres tipos con `tipo_alerta`, todos con umbrales causales:
+
+| `tipo_alerta` | Detector | Alertas |
+|---|---|---|
+| `anomalia_precio` | p-value conformal + BH | 170 |
+| `brecha_canal` | ratio super/feria > p90 rodante 104s (de `gold.fct_brecha_canal`) | 21.308 |
+| `desvio_ecm` | \|ect\| > p90 rodante 104s del par | 1.871 |
+
+Las tres escalas se normalizaron a "veces su umbral": el desvío de la anomalía es |z|/p90(|z|) y no el z
+crudo, porque el z crudo tiene mediana 1317 y habría dejado la severidad a merced de un solo tipo. La
+severidad es `desvío × peso_ipc × (1 + KVI_BOOST)` con `KVI_BOOST = 1`: un KVI (20 productos, 49,5 % del
+peso de alimentos, 1.115 de 1.614 series) duplica su severidad, pero multiplicar por un flag 0/1 literal
+habría puesto en cero a las series no-KVI.
+
+`gold.alertas_semana` es el top-20 por severidad de cada semana: 12.111 filas en 621 semanas. El
+promedio de alertas por top-20 es 17,0 de brecha de canal, 2,3 de desvío ECM y 0,2 de anomalía de precio:
+**lo domina la brecha de canal por volumen, no por severidad.** Si se busca un top con mezcla de tipos hay
+que estratificar o ponderar.
+
+Evaluación retrospectiva (`04_alertas_retro.ipynb`): las tres semanas revisadas con varias anomalías son
+alzas reales de precio, no ruido del estimador — arvejas verdes partidas +28,9 % y +40 % (2018-05-28),
+huevo blanco primera +27,2 % (2020-03-23), lentejas 6mm +21,7 % (2026-03-23). El residuo estacional
+descuenta el patrón de Fiestas Patrias, así que esas semanas no concentran alertas (2 contra 9,8
+esperadas si fuera uniforme), que es el comportamiento deseado de un detector.

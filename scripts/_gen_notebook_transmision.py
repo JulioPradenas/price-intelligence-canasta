@@ -85,9 +85,16 @@ md(
 code(
     """
 validos = tabla[tabla["corrige_ambos_tramos"]]
+# La cointegración no está en gold.transmision: se recalcula para no confundir "tiene beta estimada"
+# (25 pares, siempre hay una regresión) con "rechaza la no cointegración" (16).
+from pic.transmission.cointegration import cointegration_table
+
+coint = cointegration_table(data)
 resumen = pd.Series({
     "pares": len(tabla),
-    "cointegran (Engle-Granger y Johansen)": int(tabla["beta_largo_plazo"].notna().sum()),
+    "rechazan no cointegración (Engle-Granger)": int(coint["eg_rechaza"].sum()),
+    "rechazan (Johansen, contaminado por rango 2)": int(coint["johansen_rechaza"].sum()),
+    "  ... Johansen con rango 2 (ambas estacionarias)": int((coint["rango"] == 2).sum()),
     "corrigen ambos tramos (ECM)": int(tabla["corrige_ambos_tramos"].sum()),
     "vida media mediana de esos pares (semanas)": round(float(validos["vida_media"].median()), 1),
     "asimétricos en velocidad, Wald crudo (ECM)": int(tabla["asimetrico"].sum()),
