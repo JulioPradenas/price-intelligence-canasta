@@ -416,8 +416,8 @@ Los pasos manuales quedan en el Makefile (`make gold` = dbt-build + forecast + t
 
 `pic.publish.snapshot` exporta tres parquet a `api_snapshot/`: `forecast.parquet` (gold.forecast unido a la
 metadata de serie: región, canal, producto base, variedad, calidad y unidad), `alertas_semana.parquet` y
-`canasta.parquet`. El snapshot pesa **1,77 MB** (límite del plan: 50 MB): forecast 0,49 MB, alertas 0,33 MB,
-canasta 0,94 MB. El asset `api/snapshot` lo escribe con deps sobre las tres tablas de gold y entra al
+`canasta.parquet`. El snapshot pesa **1,77 MB** de parquet (límite del plan: 50 MB): forecast 0,50 MB, alertas 0,33 MB,
+canasta 0,94 MB, más `resumen_semanal.json` (7,5 KB). El asset `api/snapshot` lo escribe con deps sobre las tres tablas de gold y entra al
 `weekly_refresh`; el check `api_snapshot_bajo_limite` verifica que estén los tres archivos y el tamaño.
 
 La API (`pic.api.main`, FastAPI) solo lee ese snapshot: no consulta DuckDB ni carga modelos. Endpoints:
@@ -440,7 +440,7 @@ en el repo para desplegar la API junto con los datos.
 
 `pic.publish.bq_sandbox` publica seis tablas al dataset `gold` del sandbox: `forecast` (0,37 MB),
 `alertas` (0,53 MB), `alertas_semana` (0,28 MB), `fct_indice_canasta` (0,80 MB), `fct_brecha_canal`
-(5,45 MB) y `transmision` (0,01 MB); **7,44 MB en total**. Se excluye `gold.fct_precio_semanal` (28,7 MB)
+(5,43 MB) y `transmision` (0,01 MB); **7,41 MB en total**. Se excluye `gold.fct_precio_semanal` (28,7 MB)
 para no gastar la cuota de por vida del sandbox en la tabla de series individuales. Cada tabla se exporta
 a parquet local y se sube con un load job `WRITE_TRUNCATE`; el límite por carga es 50 MB y el asset lo
 verifica antes de subir. Después de cada carga se fija `expires = ahora + 55 días` en la tabla.
@@ -451,8 +451,10 @@ al final del `weekly_refresh`. Si `GCP_PROJECT` no está definido el asset se om
 credenciales por defecto de Google (`gcloud auth application-default login`). La lógica se probó con un
 cliente falso de BigQuery (load jobs, `WRITE_TRUNCATE`, expiración y límite de tamaño) y luego contra el
 sandbox real. La última publicación, dentro de la corrida completa del 15-dic-2026, dejó **6 tablas,
-319.486 filas y 7.438.276 bytes de parquet** (7,44 MB), con expiración al **8-feb-2027** (55 días) y
-conteos en BigQuery iguales a DuckDB.
+319.486 filas y 7.412.250 bytes de parquet** (7,41 MB), con expiración al **8-feb-2027** (55 días) y
+conteos en BigQuery iguales a DuckDB. Las columnas de fecha se castean a `DATE` al exportar
+(`_export_query`): BigQuery cargaba los `TIMESTAMP_NS` de `gold.forecast` y `gold.alertas*` como
+`INTEGER`; tras el arreglo, `ds`/`cutoff` y `semana_inicio` quedaron como `DATE` en las seis tablas.
 
 Render: `render.yaml` usa el runtime Python nativo, plan free, build
 `pip install -r requirements-api.txt` (solo FastAPI, uvicorn, pandas y pyarrow) y start
@@ -461,7 +463,8 @@ El servicio quedó desplegado en <https://price-intelligence-canasta-api.onrende
 15-dic-2026 con el servicio despierto. Tras el redeploy del snapshot del corte 2026-12-07: `/health` 200
 (12.912 pronósticos, 12.160 alertas semanales, 37.306 filas de canasta),
 `/forecast?producto=tomate&region=RM&canal=supermercado` 200 con 2 series, producto inexistente 404,
-`/alertas` top-20 y `/canasta?ambito=rm` con 31 productos. El CI suma
+`/alertas` top-20, `/canasta?ambito=rm` con 31 productos y `/resumen` 200 con `fuente=plantilla` y
+`validado=true`. El CI suma
 `dbt parse --project-dir dbt/pic_dbt --profiles-dir dbt/pic_dbt` después de ruff y pytest.
 
 ## Corrida completa del weekly_refresh (15-dic-2026)
@@ -481,15 +484,27 @@ pronóstico pasó de 2026-11-23 a 2026-12-07.
   2026-12-07; alertas 23.498 (168 anomalías, 21.376 brecha, 1.954 desvío ECM; 623 semanas);
   alertas_semana 12.160 filas (623 semanas, máximo 20); transmisión 26 pares (23 corrigen ambos tramos,
   2 asimétricos); índice de canasta 37.306 filas (última semana 2026-12-07; nacional 114,16, RM 112,45).
-- **Snapshot:** 1.768.201 bytes (1,77 MB): forecast 0,49 MB, alertas 0,33 MB, canasta 0,94 MB.
-- **BigQuery:** 6 tablas, 319.486 filas, 7.438.276 bytes; expiración 8-feb-2027. Conteos BQ = DuckDB.
+- **Snapshot:** 1.773.016 bytes de parquet (1,77 MB): forecast 0,50 MB, alertas 0,33 MB, canasta
+  0,94 MB, más `resumen_semanal.json` (7,5 KB).
+- **BigQuery:** 6 tablas, 319.486 filas, 7.412.250 bytes; expiración 8-feb-2027. Conteos BQ = DuckDB;
+  columnas de fecha verificadas como `DATE`.
 - **Checks:** `forecast_sin_drift`, `transmision_completa`, `alertas_coherentes`,
   `api_snapshot_bajo_limite` y los de frescura pasaron. `forecast_al_dia` había quedado colgado de
   `gold.fct_precio_semanal` y corría antes de regenerar el forecast; lo moví a `gold.forecast` y ahora
   pasa (panel y cutoff 2026-12-07).
 - **CI:** verde con `dbt parse`. El push del snapshot nuevo dispara el redeploy de Render.
 
-Advertencia: la corrida fue manual, no la primera ejecución automática del schedule (lunes 09:00).
+## Automatización semanal (cierre de la Fase 11)
+
+El LaunchAgent `com.priceintelligence.canasta.weekly` quedó instalado en el Mac y corre
+`scripts/run_weekly_refresh.py` los lunes a las 09:00 (hora local). El runner ejecuta las particiones
+del año (y del anterior en las dos primeras semanas de enero), y si `api_snapshot/` cambió lo commitea y
+lo pushea solo cuando el repo está en `main`, sin cambios locales fuera del snapshot y sin commits
+locales sin pushear. Se probó con `launchctl kickstart` tres veces: 192 s (auto-push omitido por cambios
+locales), 169 s (`snapshot: sin_cambios`) y 145,3 s con auto-push real (commit `719a2e8`), siempre con
+exit 0. Los logs quedan en `.dagster_home/weekly_refresh.out` y `.err`; se instala con
+`make install-weekly` y se quita con `make uninstall-weekly`.
+
 `mindicador.cl` sigue siendo una dependencia frágil; el fallback evita tumbar el job, pero si la fuente
 sigue caída el dólar queda cada vez más rezagado.
 
@@ -513,6 +528,7 @@ también se puede correr a mano con `make summary` (`scripts/weekly_summary.py`)
 El modelo se puede cambiar con `GEMINI_MODEL` (por defecto `gemini-2.5-flash`). En este entorno
 `GEMINI_API_KEY` está vacía, así que el resumen vigente usa la plantilla y el camino Gemini se verificó
 con un cliente falso; con la key configurada, la próxima corrida (o `make summary`) lo usa automáticamente.
+`GET /resumen` se verificó en producción (200, `fuente=plantilla`, `validado=true`).
 
 Ejemplo de resumen generado el 15-dic-2026 con la plantilla:
 

@@ -31,7 +31,7 @@ y registra el alias `champion` en MLflow) → `gold.transmision` → `gold.alert
 → `api.snapshot` → (`api.resumen` y `publish.bq_sandbox`). Encima corren los checks de frescura, drift (PSI + MASE rodante),
 transmisión completa, coherencia de alertas y tamaño del snapshot.
 
-Última corrida completa: **15-dic-2026** (partición 2026, ~7,5 min). El panel quedó en la semana
+Última corrida completa: **15-dic-2026** (partición 2026). La primera corrida manual tardó ~7,5 min por los reintentos de `mindicador`; las corridas vía LaunchAgent tardaron ~2,5–3 min. El panel quedó en la semana
 **2026-12-07**. `mindicador.cl` no respondió; el asset de indicadores reutilizó las 573 filas existentes
 (dólar al 2026-11-30); impacta solo el horizonte h=8. El job terminó igual. Detalle en `docs/resultados.md`.
 
@@ -68,7 +68,8 @@ se cumple esa condición, deja el snapshot local y lo registra en el log. Los lo
 
 Requiere que el Mac esté encendido y con la sesión iniciada; launchd ejecuta el trabajo al despertar si
 se perdió el horario. No se usa GitHub Actions porque el pipeline necesita el warehouse DuckDB local, los
-artefactos de backtesting (no versionados) y las credenciales de BigQuery.
+artefactos de backtesting (no versionados) y las credenciales de BigQuery. La integración se probó con
+`launchctl kickstart` (exit 0, 145–192 s); el auto-push real dejó el commit `719a2e8` con el repo limpio.
 
 ## Publicación en BigQuery (opcional)
 
@@ -77,7 +78,7 @@ BigQuery: `forecast`, `alertas`, `alertas_semana`, `fct_indice_canasta`, `fct_br
 `transmision`. Cada tabla se exporta a parquet y se sube con un load job `WRITE_TRUNCATE`; después se le
 fija una expiración de 55 días (el sandbox corta a los 60). La carga total ronda 7,4 MB; se excluye
 `gold.fct_precio_semanal` (28,7 MB) para cuidar la cuota gratuita de 10 GiB. La última publicación
-(15-dic-2026, dentro de la corrida completa) dejó 6 tablas, 319.486 filas, 7,44 MB y expiración al
+(15-dic-2026, dentro de la corrida completa) dejó 6 tablas, 319.486 filas, 7,41 MB y expiración al
 8-feb-2027.
 
 Sin `GCP_PROJECT` el asset se omite y el job local sigue en verde. Para publicar:
@@ -133,7 +134,7 @@ viaja con el repo.
 | 8. Reconciliación, TimesFM, registro y drift | S8 | completa (índice estable reconciliado con MinT-shrink; TimesFM 2.5 descartado en 200 KVI, MASE 1,450 vs 1,418 del champion; `gold.forecast` con p10/p50/p90 y alias MLflow `champion`; check de drift PSI(dy) + MASE rodante) |
 | 9. Transmisión mayorista → retail | S9 | completa (25 pares RM × 645 semanas; ADF/KPSS, Engle-Granger rechaza 16/25; ECM asimétrico con HAC: 22/25 corrigen ambos tramos, 2 cohetes y plumas, vida media mediana 8,0 semanas; NARDL con multiplicadores dinámicos; `gold.transmision`, `notebooks/03_transmision.ipynb`) |
 | 10. Alertas con control de falsas alarmas | S10 | completa (p-values conformales con calibración pooled y BH q=0,10 por semana: 44.346 → 170 alertas de anomalía; tres tipos en `gold.alertas` y top-20 en `gold.alertas_semana`; `notebooks/04_alertas_retro.ipynb`) |
-| 11. API, publicación y producción | S11 | días 1-5 implementados y verificados: snapshot de 1,77 MB, API pública en Render, asset `publish/bq_sandbox` con load jobs `WRITE_TRUNCATE`, CI con `dbt parse`, y corrida completa del job `weekly_refresh` (partición 2026) exitosa el 15-dic-2026 con panel al 2026-12-07; automatización semanal con LaunchAgent de macOS instalada y probada |
-| 12. Capa final y preparación de entrevista | S12 | en curso: resumen semanal con Gemini/plantilla validada y endpoint `/resumen` implementados; faltan dashboard en Looker Studio, README final, corrida en entorno limpio y narrativa de entrevista |
+| 11. API, publicación y producción | S11 | días 1-5 implementados y verificados: snapshot de 1,77 MB, API pública en Render, asset `publish/bq_sandbox` con load jobs `WRITE_TRUNCATE`, CI con `dbt parse`, y corrida completa del job `weekly_refresh` (partición 2026) exitosa el 15-dic-2026 con panel al 2026-12-07; automatización semanal con LaunchAgent de macOS instalada, probada con kickstart y con auto-push real verificado |
+| 12. Capa final y preparación de entrevista | S12 | en curso: resumen semanal con Gemini/plantilla validada y `/resumen` servido en producción; faltan dashboard en Looker Studio, README final, corrida en entorno limpio y narrativa de entrevista |
 
 Los recuentos de las fases 9 y 10 en la tabla corresponden a la evaluación inicial (corte 2026-11-23); con el refresco del 15-dic-2026 la tabla viva de transmisión tiene 26 pares (23 corrigen ambos tramos, 2 asimétricos) y `gold.alertas` tiene 168 anomalías de precio. La corrida completa se detalla en `docs/resultados.md`.
