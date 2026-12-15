@@ -76,6 +76,42 @@ def _warehouse():
         (DATE '2026-11-23', 'rm', '1.1.7.1.1', 'TOMATE', 3, 1.2, 0.3, 0.2, 24.0, 112.0, 30, 0.55)
         """
     )
+    con.execute("CREATE SCHEMA silver")
+    con.execute(
+        """
+        CREATE TABLE silver.kvi (
+            ranking INTEGER, codigo_producto_ipc VARCHAR, glosa_producto VARCHAR,
+            ponderacion_pct_alimentos DOUBLE, frecuencia_compra VARCHAR, n_series_panel INTEGER,
+            es_kvi BOOLEAN
+        )
+        """
+    )
+    con.execute(
+        """
+        INSERT INTO silver.kvi VALUES
+        (1, '1.1.7.1.1', 'TOMATE', 3.0, 'alta', 5, true),
+        (2, '1.1.7.1.2', 'LECHUGA', 1.0, 'media', 2, true)
+        """
+    )
+    con.execute(
+        """
+        CREATE TABLE gold.fct_brecha_canal (
+            semana_inicio DATE, region_id INTEGER, region VARCHAR, grupo VARCHAR, producto VARCHAR,
+            unidad VARCHAR, precio_supermercado DOUBLE, precio_feria DOUBLE, ratio_sup_feria DOUBLE,
+            n_semanas_previas BIGINT, ratio_p50_104s DOUBLE, ratio_p90_104s DOUBLE,
+            brecha_sobre_p90 BOOLEAN
+        )
+        """
+    )
+    con.execute(
+        """
+        INSERT INTO gold.fct_brecha_canal VALUES
+        (DATE '2026-11-23', 13, 'Región Metropolitana de Santiago', 'Frutas', 'Tomate|Primera', '$/kilo',
+         2000, 1000, 2.0, 60, 1.5, 1.8, true),
+        (DATE '2026-11-23', 5, 'Región de Valparaíso', 'Frutas', 'Manzana|Primera', '$/kilo',
+         1500, 1000, 1.5, 60, 1.3, 1.6, false)
+        """
+    )
     return con
 
 
@@ -90,10 +126,10 @@ def test_snapshot_joins_forecast_with_series_metadata():
     assert forecast["variedad"].iloc[0] == "Larga vida"
 
 
-def test_snapshot_exports_three_parquet_files(tmp_path):
+def test_snapshot_exports_six_parquet_files(tmp_path):
     sizes = write_snapshot(_warehouse(), tmp_path)
 
-    assert set(sizes) == {"forecast", "alertas_semana", "canasta"}
+    assert set(sizes) == {"forecast", "alertas_semana", "canasta", "kvi", "brecha_semanal", "brecha_ultima"}
     assert all((tmp_path / f"{name}.parquet").exists() for name in sizes)
     assert snapshot_size(tmp_path) == sum(sizes.values())
 

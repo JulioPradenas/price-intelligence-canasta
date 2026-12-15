@@ -416,8 +416,8 @@ Los pasos manuales quedan en el Makefile (`make gold` = dbt-build + forecast + t
 
 `pic.publish.snapshot` exporta tres parquet a `api_snapshot/`: `forecast.parquet` (gold.forecast unido a la
 metadata de serie: región, canal, producto base, variedad, calidad y unidad), `alertas_semana.parquet` y
-`canasta.parquet`. El snapshot pesa **1,77 MB** de parquet (límite del plan: 50 MB): forecast 0,50 MB, alertas 0,33 MB,
-canasta 0,94 MB, más `resumen_semanal.json` (7,5 KB). El asset `api/snapshot` lo escribe con deps sobre las tres tablas de gold y entra al
+`canasta.parquet`. El snapshot pesa **1,93 MB** de parquet (límite del plan: 50 MB): forecast 0,50 MB, alertas 0,33 MB,
+canasta 0,94 MB, brecha semanal 0,13 MB, brecha última 0,02 MB y KVI 5 KB, más `resumen_semanal.json` (7,9 KB). El asset `api/snapshot` lo escribe con deps sobre las tres tablas de gold y entra al
 `weekly_refresh`; el check `api_snapshot_bajo_limite` verifica que estén los tres archivos y el tamaño.
 
 La API (`pic.api.main`, FastAPI) solo lee ese snapshot: no consulta DuckDB ni carga modelos. Endpoints:
@@ -429,6 +429,10 @@ La API (`pic.api.main`, FastAPI) solo lee ese snapshot: no consulta DuckDB ni ca
 | `GET /alertas?semana=` | top-20 de la semana; por defecto la última |
 | `GET /canasta?ambito=rm\|nacional&semanas=` | índice, cobertura y desglose por producto de la última semana |
 | `GET /resumen` | resumen semanal (Gemini o plantilla validada) |
+| `GET /dashboard` | dashboard HTML: índice con banda, KPIs y resumen semanal |
+| `GET /dashboard/kvi` | subíndice KVI y tabla de los 20 productos |
+| `GET /dashboard/brecha` | brecha super/feria por región y mayores brechas |
+| `GET /dashboard/alertas` | evolución por tipo y top-20 de la semana |
 
 Los filtros aceptan minúsculas, sin acentos y alias (`region=RM`, `canal=feria`). Un producto inexistente,
 una región/canal desconocida o una combinación sin pronóstico devuelven 404. Pico de memoria medido con
@@ -484,8 +488,9 @@ pronóstico pasó de 2026-11-23 a 2026-12-07.
   2026-12-07; alertas 23.498 (168 anomalías, 21.376 brecha, 1.954 desvío ECM; 623 semanas);
   alertas_semana 12.160 filas (623 semanas, máximo 20); transmisión 26 pares (23 corrigen ambos tramos,
   2 asimétricos); índice de canasta 37.306 filas (última semana 2026-12-07; nacional 114,16, RM 112,45).
-- **Snapshot:** 1.773.016 bytes de parquet (1,77 MB): forecast 0,50 MB, alertas 0,33 MB, canasta
-  0,94 MB, más `resumen_semanal.json` (7,5 KB).
+- **Snapshot:** 1.933.043 bytes de parquet (1,93 MB, seis archivos): forecast 0,50 MB, alertas 0,33 MB,
+  canasta 0,94 MB, brecha semanal 0,13 MB, brecha última 0,02 MB y KVI 5 KB, más `resumen_semanal.json`
+  (7,9 KB).
 - **BigQuery:** 6 tablas, 319.486 filas, 7.412.250 bytes; expiración 8-feb-2027. Conteos BQ = DuckDB;
   columnas de fecha verificadas como `DATE`.
 - **Checks:** `forecast_sin_drift`, `transmision_completa`, `alertas_coherentes`,
@@ -539,3 +544,22 @@ Ejemplo generado con Gemini el 15-dic-2026:
 > un desvío de 3.39 y una severidad de 65.24. Asimismo, se detectaron brechas de canal con supermercados
 > más caros para el Huevo color grande (primera) en la Región Metropolitana de Santiago con un desvío de
 > 1.08 y para la Palta en la Región de Los Lagos con un desvío de 1.09.
+
+
+## Dashboard local (Fase 12, día 1)
+
+Se optó por un dashboard local servido por la API (opción B) en lugar de construir las páginas en Looker
+Studio; las tablas de BigQuery siguen publicadas por si se quiere conectar Looker más adelante. El
+dashboard no usa CDN ni un frontend separado: el servidor arma el HTML y los SVG.
+
+| Ruta | Qué muestra |
+|---|---|
+| `/dashboard` | índice nacional y RM de las últimas 104 semanas con una banda de mínimo/máximo móvil de 52 semanas, KPIs y el resumen semanal |
+| `/dashboard/kvi` | subíndice de los 20 productos KVI (pesos renormalizados), tabla de productos y KVIs en el top-20 |
+| `/dashboard/brecha` | selector de región, ratio supermercado/feria mediano, productos sobre su p90 y tabla de mayores brechas |
+| `/dashboard/alertas` | KPIs, evolución semanal por tipo (52 semanas) y top-20 de la última semana |
+
+La banda del índice es descriptiva (rango móvil de 52 semanas), no un intervalo de confianza. El
+dashboard lee seis parquet del snapshot más `resumen_semanal.json`; no consulta DuckDB. La API más el
+dashboard midieron **164 MB** de pico de memoria. `/` redirige a `/dashboard`. En Render las rutas quedan
+bajo <https://price-intelligence-canasta-api.onrender.com/dashboard>.

@@ -30,13 +30,13 @@ def api_snapshot(context: AssetExecutionContext, warehouse: WarehouseResource) -
 
 @asset_check(
     asset=AssetKey(["api", "snapshot"]),
-    description="El snapshot api_snapshot/ existe, tiene los tres parquet y pesa menos de 50 MB.",
+    description="El snapshot api_snapshot/ existe, tiene los seis parquet y pesa menos de 50 MB.",
 )
 def api_snapshot_bajo_limite() -> AssetCheckResult:
     directory = DEFAULT_SNAPSHOT_DIR
     archivos = {path.stem: path.stat().st_size for path in directory.glob("*.parquet")} if directory.exists() else {}
     total = snapshot_size(directory)
-    faltan = {"forecast", "alertas_semana", "canasta"} - set(archivos)
+    faltan = {"forecast", "alertas_semana", "canasta", "kvi", "brecha_semanal", "brecha_ultima"} - set(archivos)
     return AssetCheckResult(
         passed=not faltan and total < MAX_SNAPSHOT_BYTES,
         severity=AssetCheckSeverity.WARN,

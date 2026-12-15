@@ -4,7 +4,7 @@
 
 Forecasting probabilístico de precios semanales (ODEPA) por producto × región × tipo de punto, transmisión mayorista → retail y alertas con control de falsas alarmas.
 
-Costo: USD 0 y sin tarjeta de crédito. El warehouse es DuckDB local; solo las tablas chicas de gold se publican en el sandbox de BigQuery para Looker Studio, y la API corre en Render free.
+Costo: USD 0 y sin tarjeta de crédito. El warehouse es DuckDB local; solo las tablas chicas de gold se publican en el sandbox de BigQuery, y la API corre en Render free.
 
 Plan: [docs/implementation-plan-price-intelligence-canasta.md](docs/implementation-plan-price-intelligence-canasta.md)
 
@@ -85,7 +85,7 @@ make summary   # regenera api_snapshot/resumen_semanal.json desde el snapshot
 ```
 
 `make dagster` y `make mlflow` levantan servidores en primer plano; se cortan con Ctrl+C. La API local
-lee el snapshot y sirve los mismos endpoints que Render.
+lee el snapshot y sirve los mismos endpoints que Render, además del dashboard en `/dashboard`.
 
 ## Publicación en BigQuery (opcional)
 
@@ -130,6 +130,22 @@ respuesta cita números que no están en el input, se usa una plantilla validada
 canasta + top-20 de alertas) queda en `api_snapshot/resumen_semanal.json`; la validación está en
 `pic.summary.weekly`.
 
+## Dashboard local
+
+El dashboard se sirve desde la misma API, sin frontend separado ni CDN. `/` redirige a `/dashboard` y
+las cuatro páginas son:
+
+| Ruta | Contenido |
+|---|---|
+| `/dashboard` | índice nacional y RM (últimas 104 semanas) con banda de rango móvil de 52 semanas, KPIs y resumen semanal |
+| `/dashboard/kvi` | subíndice de los 20 productos KVI, tabla de productos y KVIs en el top-20 |
+| `/dashboard/brecha` | ratio supermercado/feria por región, productos sobre su p90 y mayores brechas |
+| `/dashboard/alertas` | evolución semanal por tipo y tabla del top-20 |
+
+El dashboard lee el snapshot (`api_snapshot/`), así que se actualiza con el mismo pipeline y redeploy que
+la API. En Render queda en <https://price-intelligence-canasta-api.onrender.com/dashboard>; localmente se
+abre en `http://127.0.0.1:8000/dashboard` después de `make api`.
+
 El deploy usa `render.yaml` (runtime Python nativo, plan free) con un `requirements-api.txt` que instala
 solo FastAPI, uvicorn, pandas y pyarrow. El servicio arranca con
 `uvicorn pic.api.main:app --app-dir src --host 0.0.0.0 --port $PORT` y expone `/health` como health
@@ -150,7 +166,7 @@ viaja con el repo.
 | 8. Reconciliación, TimesFM, registro y drift | S8 | completa (índice estable reconciliado con MinT-shrink; TimesFM 2.5 descartado en 200 KVI, MASE 1,450 vs 1,418 del champion; `gold.forecast` con p10/p50/p90 y alias MLflow `champion`; check de drift PSI(dy) + MASE rodante) |
 | 9. Transmisión mayorista → retail | S9 | completa (25 pares RM × 645 semanas; ADF/KPSS, Engle-Granger rechaza 16/25; ECM asimétrico con HAC: 22/25 corrigen ambos tramos, 2 cohetes y plumas, vida media mediana 8,0 semanas; NARDL con multiplicadores dinámicos; `gold.transmision`, `notebooks/03_transmision.ipynb`) |
 | 10. Alertas con control de falsas alarmas | S10 | completa (p-values conformales con calibración pooled y BH q=0,10 por semana: 44.346 → 170 alertas de anomalía; tres tipos en `gold.alertas` y top-20 en `gold.alertas_semana`; `notebooks/04_alertas_retro.ipynb`) |
-| 11. API, publicación y producción | S11 | días 1-5 implementados y verificados: snapshot de 1,77 MB, API pública en Render, asset `publish/bq_sandbox` con load jobs `WRITE_TRUNCATE`, CI con `dbt parse`, y corrida completa del job `weekly_refresh` (partición 2026) exitosa el 15-dic-2026 con panel al 2026-12-07; automatización semanal con LaunchAgent de macOS instalada, probada con kickstart y con auto-push real verificado |
-| 12. Capa final y preparación de entrevista | S12 | en curso: resumen semanal con Gemini verificado y `/resumen` servido en producción; faltan dashboard, README final y narrativa de entrevista |
+| 11. API, publicación y producción | S11 | días 1-5 implementados y verificados: snapshot de 1,93 MB, API pública en Render, asset `publish/bq_sandbox` con load jobs `WRITE_TRUNCATE`, CI con `dbt parse`, y corrida completa del job `weekly_refresh` (partición 2026) exitosa el 15-dic-2026 con panel al 2026-12-07; automatización semanal con LaunchAgent de macOS instalada, probada con kickstart y con auto-push real verificado |
+| 12. Capa final y preparación de entrevista | S12 | en curso: resumen semanal con Gemini verificado, `/resumen` servido en producción y dashboard local de 4 páginas en `/dashboard`; faltan README final y narrativa de entrevista |
 
 Los recuentos de las fases 9 y 10 en la tabla corresponden a la evaluación inicial (corte 2026-11-23); con el refresco del 15-dic-2026 la tabla viva de transmisión tiene 26 pares (23 corrigen ambos tramos, 2 asimétricos) y `gold.alertas` tiene 168 anomalías de precio. La corrida completa se detalla en `docs/resultados.md`.

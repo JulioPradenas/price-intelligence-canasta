@@ -315,7 +315,7 @@ price-intelligence-canasta/
 
 | Día | Tarea | Herramienta | Listo cuando |
 |---|---|---|---|
-| 1 | Dashboard sobre el sandbox: índice de canasta con banda, KVIs, brecha por canal, top-20 alertas | Looker Studio, BigQuery sandbox | 4 páginas publicadas con link |
+| 1 | Dashboard local en la API: índice de canasta con banda, KVIs, brecha por canal, top-20 alertas | FastAPI, snapshot de gold | 4 páginas en `/dashboard` enlazadas desde `/` |
 | 2 | Resumen semanal con Gemini: input JSON (top-20 + índice), prompt restringido a citar solo números del input, validación posterior | Gemini API (AI Studio, free tier) | test: todo número del resumen existe en el input; si se acaba la cuota, el pipeline sigue sin resumen |
 | 3 | README: diagrama mermaid, tabla de resultados (MASE, cobertura, transmisión), limitaciones, sección "por qué costo cero" | Markdown | README publicado |
 | 4 | Corrida en entorno limpio (descartada el 15-dic-2026: el sistema corre en este Mac con datos locales) | make | no aplica |

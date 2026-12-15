@@ -1,8 +1,8 @@
 """Construye `api_snapshot/*.parquet`: las tablas de gold que sirve la API sin consultar el warehouse.
 
-Tres archivos, chicos: el pronóstico con la metadata de cada serie (para filtrar por producto, región y
-canal), el top-20 de alertas por semana y el índice de canasta. La API no carga modelos ni DuckDB; solo
-lee estos parquet.
+Seis archivos, chicos: pronóstico con metadata de serie, top-20 de alertas por semana, índice de canasta,
+catálogo KVI, brecha de canal agregada por semana/región y brecha de la última semana. La API no carga
+modelos ni DuckDB; solo lee estos parquet.
 """
 
 from pathlib import Path
@@ -90,13 +90,61 @@ CANASTA_QUERY = """
     FROM gold.fct_indice_canasta
 """
 
+KVI_QUERY = """
+    SELECT
+        ranking,
+        codigo_producto_ipc,
+        glosa_producto,
+        ponderacion_pct_alimentos,
+        frecuencia_compra,
+        n_series_panel
+    FROM silver.kvi
+    WHERE es_kvi
+    ORDER BY ranking
+"""
+
+BRECHA_SEMANAL_QUERY = """
+    SELECT
+        CAST(semana_inicio AS DATE) AS semana_inicio,
+        region,
+        count(DISTINCT producto) AS n_productos,
+        count(*) AS n_registros,
+        median(ratio_sup_feria) AS ratio_mediana,
+        median(ratio_p90_104s) AS p90_mediana,
+        sum(CASE WHEN brecha_sobre_p90 THEN 1 ELSE 0 END) AS n_sobre_p90,
+        avg(CASE WHEN brecha_sobre_p90 THEN 1.0 ELSE 0.0 END) AS share_sobre_p90
+    FROM gold.fct_brecha_canal
+    GROUP BY 1, 2
+"""
+
+BRECHA_ULTIMA_QUERY = """
+    SELECT
+        CAST(semana_inicio AS DATE) AS semana_inicio,
+        region,
+        region_id,
+        grupo,
+        producto,
+        unidad,
+        precio_supermercado,
+        precio_feria,
+        ratio_sup_feria,
+        ratio_p90_104s,
+        n_semanas_previas,
+        brecha_sobre_p90
+    FROM gold.fct_brecha_canal
+    WHERE semana_inicio = (SELECT max(semana_inicio) FROM gold.fct_brecha_canal)
+"""
+
 
 def build_snapshot_frames(con) -> dict[str, pd.DataFrame]:
-    """Lee las tres tablas del warehouse y devuelve los frames que se exportan."""
+    """Lee las tablas del warehouse y devuelve los frames que se exportan."""
     return {
         "forecast": con.execute(FORECAST_QUERY).df(),
         "alertas_semana": con.execute(ALERTAS_QUERY).df(),
         "canasta": con.execute(CANASTA_QUERY).df(),
+        "kvi": con.execute(KVI_QUERY).df(),
+        "brecha_semanal": con.execute(BRECHA_SEMANAL_QUERY).df(),
+        "brecha_ultima": con.execute(BRECHA_ULTIMA_QUERY).df(),
     }
 
 

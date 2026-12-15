@@ -75,9 +75,55 @@ def _write_snapshot(directory):
             },
         ]
     )
+    kvi = pd.DataFrame(
+        [
+            {
+                "ranking": 1, "codigo_producto_ipc": "1.1.7.1.1", "glosa_producto": "TOMATE",
+                "ponderacion_pct_alimentos": 3.0, "frecuencia_compra": "alta", "n_series_panel": 5,
+            }
+        ]
+    )
+    brecha_semanal = pd.DataFrame(
+        [
+            {
+                "semana_inicio": date(2026, 11, 16), "region": "Región Metropolitana de Santiago",
+                "n_productos": 2, "n_registros": 2, "ratio_mediana": 1.4, "p90_mediana": 2.0,
+                "n_sobre_p90": 1, "share_sobre_p90": 0.5,
+            },
+            {
+                "semana_inicio": date(2026, 11, 23), "region": "Región Metropolitana de Santiago",
+                "n_productos": 2, "n_registros": 2, "ratio_mediana": 1.5, "p90_mediana": 2.0,
+                "n_sobre_p90": 1, "share_sobre_p90": 0.5,
+            },
+            {
+                "semana_inicio": date(2026, 11, 23), "region": "Región de Valparaíso",
+                "n_productos": 1, "n_registros": 1, "ratio_mediana": 1.6, "p90_mediana": 1.7,
+                "n_sobre_p90": 0, "share_sobre_p90": 0.0,
+            },
+        ]
+    )
+    brecha_ultima = pd.DataFrame(
+        [
+            {
+                "semana_inicio": date(2026, 11, 23), "region": "Región Metropolitana de Santiago",
+                "region_id": 13, "grupo": "Frutas", "producto": "Tomate|Primera", "unidad": "$/kilo",
+                "precio_supermercado": 2000.0, "precio_feria": 1000.0, "ratio_sup_feria": 2.0,
+                "ratio_p90_104s": 1.8, "n_semanas_previas": 60, "brecha_sobre_p90": True,
+            },
+            {
+                "semana_inicio": date(2026, 11, 23), "region": "Región de Valparaíso",
+                "region_id": 5, "grupo": "Frutas", "producto": "Manzana|Primera", "unidad": "$/kilo",
+                "precio_supermercado": 1500.0, "precio_feria": 1000.0, "ratio_sup_feria": 1.5,
+                "ratio_p90_104s": 1.6, "n_semanas_previas": 60, "brecha_sobre_p90": False,
+            },
+        ]
+    )
     forecast.to_parquet(directory / "forecast.parquet", index=False)
     alertas.to_parquet(directory / "alertas_semana.parquet", index=False)
     canasta.to_parquet(directory / "canasta.parquet", index=False)
+    kvi.to_parquet(directory / "kvi.parquet", index=False)
+    brecha_semanal.to_parquet(directory / "brecha_semanal.parquet", index=False)
+    brecha_ultima.to_parquet(directory / "brecha_ultima.parquet", index=False)
 
 
 @pytest.fixture
@@ -198,3 +244,61 @@ def test_resumen_returns_503_when_invalid(client, tmp_path):
     (tmp_path / "resumen_semanal.json").write_text("{", encoding="utf-8")
 
     assert client.get("/resumen").status_code == 503
+
+
+def test_root_redirects_to_dashboard(client):
+    response = client.get("/", follow_redirects=False)
+
+    assert response.status_code == 307
+    assert response.headers["location"] == "/dashboard"
+
+
+def test_dashboard_pages_render(client):
+    index = client.get("/dashboard")
+    assert index.status_code == 200
+    assert "text/html" in index.headers["content-type"]
+    assert "Índice de la canasta" in index.text
+    assert "Index" not in index.text
+
+    kvi = client.get("/dashboard/kvi")
+    assert kvi.status_code == 200
+    assert "KVIs" in kvi.text
+    assert "Productos KVI" in kvi.text
+
+    brecha = client.get("/dashboard/brecha")
+    assert brecha.status_code == 200
+    assert "Brecha por canal" in brecha.text
+    assert "Mayores brechas" in brecha.text
+
+    alertas = client.get("/dashboard/alertas")
+    assert alertas.status_code == 200
+    assert "Top-20 alertas" in alertas.text
+    assert "Top-20 · 23-11-2026" in alertas.text
+
+
+def test_dashboard_brecha_accepts_region_and_rejects_unknown(client):
+    response = client.get("/dashboard/brecha", params={"region": "Región de Valparaíso"})
+    assert response.status_code == 200
+    assert "Valparaíso" in response.text
+    assert "Manzana|Primera" in response.text
+
+    assert client.get("/dashboard/brecha", params={"region": "Región inexistente"}).status_code == 404
+
+
+def test_dashboard_index_shows_the_weekly_summary(client, tmp_path):
+    payload = {
+        "semana_inicio": "2026-11-23",
+        "texto": "Resumen de prueba con 110.",
+        "fuente": "gemini",
+        "validado": True,
+        "numeros_invalidos": [],
+        "motivo": None,
+    }
+    (tmp_path / "resumen_semanal.json").write_text(json.dumps(payload), encoding="utf-8")
+
+    response = client.get("/dashboard")
+
+    assert response.status_code == 200
+    assert "Resumen de la semana" in response.text
+    assert "Resumen de prueba con 110." in response.text
+    assert "Gemini" in response.text

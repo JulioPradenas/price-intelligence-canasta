@@ -186,10 +186,10 @@ def test_api_snapshot_check_fails_without_files(tmp_path, monkeypatch):
     assert "faltan" in result.metadata
 
 
-def test_api_snapshot_check_passes_with_the_three_files(tmp_path, monkeypatch):
+def test_api_snapshot_check_passes_with_the_six_files(tmp_path, monkeypatch):
     from pic.orchestration.assets import api as api_assets
 
-    for name in ("forecast", "alertas_semana", "canasta"):
+    for name in ("forecast", "alertas_semana", "canasta", "kvi", "brecha_semanal", "brecha_ultima"):
         (tmp_path / f"{name}.parquet").write_bytes(b"x" * 10)
     monkeypatch.setattr(api_assets, "DEFAULT_SNAPSHOT_DIR", tmp_path)
     result = api_assets.api_snapshot_bajo_limite.node_def.compute_fn.decorated_fn()

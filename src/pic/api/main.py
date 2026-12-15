@@ -15,7 +15,9 @@ from typing import Annotated, Literal
 
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Query
+from fastapi.responses import HTMLResponse, RedirectResponse
 
+from pic.api.dashboard import render_dashboard
 from pic.api.schemas import (
     AlertaSemana,
     AlertasResponse,
@@ -70,7 +72,7 @@ def _load(directory: str) -> dict[str, pd.DataFrame]:
     path = Path(directory)
     frames = {
         name: pd.read_parquet(path / f"{name}.parquet")
-        for name in ("forecast", "alertas_semana", "canasta")
+        for name in ("forecast", "alertas_semana", "canasta", "kvi", "brecha_semanal", "brecha_ultima")
     }
     for frame in frames.values():
         for column in DATE_COLUMNS & set(frame.columns):
@@ -91,7 +93,7 @@ def create_app(snapshot_dir: str | Path | None = None) -> FastAPI:
     app = FastAPI(
         title="Price Intelligence de la canasta",
         version="0.1.0",
-        description="Pronóstico, alertas y índice de precios de alimentos en Chile.",
+        description="Pronóstico, alertas y índice de precios de alimentos en Chile, con dashboard en /dashboard.",
     )
 
     def data() -> dict[str, pd.DataFrame]:
@@ -99,6 +101,41 @@ def create_app(snapshot_dir: str | Path | None = None) -> FastAPI:
             return _load(str(directory))
         except FileNotFoundError as exc:
             raise HTTPException(status_code=503, detail="snapshot parquet no disponible") from exc
+
+    def summary_payload() -> dict | None:
+        path = directory / "resumen_semanal.json"
+        try:
+            return json.loads(path.read_text(encoding="utf-8"))
+        except (FileNotFoundError, json.JSONDecodeError):
+            return None
+
+    @app.get("/", include_in_schema=False)
+    def root() -> RedirectResponse:
+        return RedirectResponse(url="/dashboard")
+
+    def dashboard_page(page: str, region: str | None = None) -> HTMLResponse:
+        try:
+            return HTMLResponse(render_dashboard(page, data(), summary=summary_payload(), region=region))
+        except ValueError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    @app.get("/dashboard", response_class=HTMLResponse)
+    def dashboard_indice() -> HTMLResponse:
+        return dashboard_page("indice")
+
+    @app.get("/dashboard/kvi", response_class=HTMLResponse)
+    def dashboard_kvi() -> HTMLResponse:
+        return dashboard_page("kvi")
+
+    @app.get("/dashboard/brecha", response_class=HTMLResponse)
+    def dashboard_brecha(
+        region: Annotated[str | None, Query(description="Región a mostrar")] = None,
+    ) -> HTMLResponse:
+        return dashboard_page("brecha", region)
+
+    @app.get("/dashboard/alertas", response_class=HTMLResponse)
+    def dashboard_alertas() -> HTMLResponse:
+        return dashboard_page("alertas")
 
     @app.get("/health", response_model=HealthResponse)
     def health() -> HealthResponse:
