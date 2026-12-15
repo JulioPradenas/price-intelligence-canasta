@@ -30,9 +30,10 @@ make bq-sandbox     # dataset gold con expiración de 55 días (proyecto canasta
 # Se crea en https://aistudio.google.com/app/apikey; si falta, el resumen usa una plantilla validada
 ```
 
-El sistema está pensado para correr en este Mac con `data/warehouse`, `data/interim` y `.env` locales; esos
-datos no se versionan y no se busca reproducibilidad desde un clon. Los targets usan `.venv/bin` para que
-la demo no dependa de `uv`; `make setup` crea el entorno con `uv sync`.
+El pipeline está versionado y corre en este Mac con `data/warehouse`, `data/interim` y `.env` locales; esos
+datos y credenciales no se versionan. La API y el dashboard leen el snapshot versionado (`api_snapshot/`),
+así que se pueden revisar sin correr el pipeline. Para ejecutarlo localmente: `make setup` y `make weekly`;
+los targets usan `.venv/bin` para que la demo no dependa de `uv`.
 
 ## Arquitectura
 
