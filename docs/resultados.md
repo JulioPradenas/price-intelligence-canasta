@@ -406,3 +406,25 @@ un cargador de parquet a entrenar el champion dentro del job: la lógica compart
 que es viable semanalmente.
 
 Los pasos manuales quedan en el Makefile (`make gold` = dbt-build + forecast + transmision + alertas).
+
+## API y snapshot (Fase 11, días 1-2)
+
+`pic.publish.snapshot` exporta tres parquet a `api_snapshot/`: `forecast.parquet` (gold.forecast unido a la
+metadata de serie: región, canal, producto base, variedad, calidad y unidad), `alertas_semana.parquet` y
+`canasta.parquet`. El snapshot pesa **1,76 MB** (límite del plan: 50 MB): forecast 0,50 MB, alertas 0,33 MB,
+canasta 0,94 MB. El asset `api/snapshot` lo escribe con deps sobre las tres tablas de gold y entra al
+`weekly_refresh`; el check `api_snapshot_bajo_limite` verifica que estén los tres archivos y el tamaño.
+
+La API (`pic.api.main`, FastAPI) solo lee ese snapshot: no consulta DuckDB ni carga modelos. Endpoints:
+
+| Endpoint | Respuesta |
+|---|---|
+| `GET /health` | estado, corte del pronóstico, última semana de alertas e índice, conteos |
+| `GET /forecast?producto=&region=&canal=` | todas las series que matchean (variedad/calidad), con p10/p50/p90 y h=1..8 |
+| `GET /alertas?semana=` | top-20 de la semana; por defecto la última |
+| `GET /canasta?ambito=rm\|nacional&semanas=` | índice, cobertura y desglose por producto de la última semana |
+
+Los filtros aceptan minúsculas, sin acentos y alias (`region=RM`, `canal=feria`). Un producto inexistente,
+una región/canal desconocida o una combinación sin pronóstico devuelven 404. Pico de memoria medido con
+el snapshot real: **158 MB** (límite del plan: 400 MB para el free tier). El `api_snapshot/` se versiona
+en el repo para desplegar la API junto con los datos.
